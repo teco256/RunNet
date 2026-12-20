@@ -1254,81 +1254,6 @@ func matchSetting(accountID int) bool {
 // Connection info and QoS
 // ---------------------------------------------------------------------------
 
-func matchHostPool(name string) []string {
-	out := []string{}
-	for _, item := range strings.Split(os.Getenv(name), ",") {
-		if trimmed := strings.TrimSpace(item); trimmed != "" {
-			out = append(out, trimmed)
-		}
-	}
-	return out
-}
-
-func matchVoiceTarget(instanceID int, sandbox bool, rollout bool) (string, string) {
-	live := matchHostPool("TACHYON_HOST_PORT")
-	var pool []string
-	var prefix string
-	if sandbox {
-		pool = matchHostPool("TACHYON_HOST_PORT_SANDBOX")
-		if len(pool) == 0 {
-			pool = live
-		}
-		prefix = "dev"
-	} else if rollout {
-		pool = matchHostPool("TACHYON_HOST_PORT_ROLLOUT")
-		if len(pool) == 0 {
-			pool = live
-		}
-		prefix = "rollout"
-	} else {
-		pool = live
-		prefix = "tachyon"
-	}
-	if len(pool) == 0 || instanceID == 0 {
-		return "", ""
-	}
-	idx := instanceID
-	if idx < 0 {
-		idx = -idx
-	}
-	index := idx % len(pool)
-	return pool[index], fmt.Sprintf("%s-%d", prefix, index+1)
-}
-
-func matchRolloutBuild(claims Obj) bool {
-	builds := os.Getenv("TACHYON_ROLLOUT_GAME_VERSIONS")
-	if builds == "" {
-		builds = os.Getenv("ROLLOUT_GAME_VERSIONS")
-	}
-	if builds == "" {
-		builds = "20260323"
-	}
-	var version any
-	if recRoom := AsObj(claims["rn"]); recRoom != nil {
-		if v, present := recRoom["ver"]; present {
-			version = v
-		} else {
-			version = recRoom["version"]
-		}
-	} else if v, present := claims["rn.ver"]; present {
-		version = v
-	} else if v2, present2 := claims["ver"]; present2 {
-		version = v2
-	} else {
-		version = claims["appVersion"]
-	}
-	if version == nil {
-		return false
-	}
-	versionStr := AsStr(version)
-	for _, item := range strings.Split(builds, ",") {
-		if trimmed := strings.TrimSpace(item); trimmed != "" && trimmed == versionStr {
-			return true
-		}
-	}
-	return false
-}
-
 func matchEncodeToken(accountID int, claims Obj) (token string) {
 	defer func() {
 		if recover() != nil {
@@ -1359,18 +1284,6 @@ func matchNotifySafe(kind string, recipients []int, payload Obj) {
 	Notify(kind, recipients, payload)
 }
 
-func matchOrChain(values ...any) any {
-	for _, v := range values {
-		if Truthy(v) {
-			return v
-		}
-	}
-	if len(values) == 0 {
-		return nil
-	}
-	return values[len(values)-1]
-}
-
 // ---------------------------------------------------------------------------
 // Registration (python decorator order)
 // ---------------------------------------------------------------------------
@@ -1381,7 +1294,6 @@ func registerMatch(r *Router) {
 	r.Post("/player/verifylock", matchPostPlayerVerifylock)
 	r.Post("/player/logout", matchPostPlayerLogout)
 	r.Post("/player/notifydisconnect", matchPostPlayerNotifydisconnect)
-	r.Get("/tachyon", matchGetTachyon)
 	r.Get("/clubhousesearch/mostactivenow", matchGetClubhousesearchMostactivenow)
 	r.Get("/player", matchGetPlayer)
 	r.Post("/player", matchPostPlayer)
@@ -1479,20 +1391,6 @@ func matchPostPlayerNotifydisconnect(c *Ctx) {
 		Notify("PlayerDisconnected", []int{player}, Obj{"PlayerId": player, "RoomInstanceId": instance})
 	}
 	matchEmpty(c)
-}
-
-func matchGetTachyon(c *Ctx) {
-	accountID, ok := matchParseInt(c.Query("id"))
-	if !ok {
-		c.OK(0)
-		return
-	}
-	record := matchPresence(accountID)
-	if !matchLive(record) {
-		c.OK(0)
-		return
-	}
-	c.OK(matchInt(record["RoomInstanceId"], 0))
 }
 
 func matchGetClubhousesearchMostactivenow(c *Ctx) {
@@ -1988,12 +1886,6 @@ func matchGetPlayerConnectionInfo(c *Ctx) {
 	if claimsObj == nil {
 		claimsObj = Obj{}
 	}
-	flags := AsObj(claimsObj["rn"])
-	if flags == nil {
-		flags = Obj{}
-	}
-	sandbox := matchBool(matchOrChain(flags["sandbox"], flags["isSandbox"], claimsObj["sandbox"]), false)
-	voice, voiceID := matchVoiceTarget(instanceID, sandbox, matchRolloutBuild(claimsObj))
 	token := matchEncodeToken(accountID, claimsObj)
 	photon := matchPhotonConfig()
 	c.OK(Obj{
@@ -2005,8 +1897,8 @@ func matchGetPlayerConnectionInfo(c *Ctx) {
 			"photonChatAppId":     photon["photonChatAppId"],
 			"photonRegion":        region,
 			"photonRoomId":        photonRoom,
-			"voiceConnectionInfo": voice,
-			"voiceServerId":       voiceID,
+			"voiceConnectionInfo": "",
+			"voiceServerId":       "",
 			"experiments": Obj{
 				"networkTransformSyncInterval":           0.05,
 				"shouldUseUnreliableOnChange":            true,

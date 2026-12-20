@@ -42,7 +42,7 @@ are optional (safe empty defaults when absent).
 Environment variables (same names/defaults as Python): `PORT` (8000),
 `HOST`, `JWT_SECRET`, `ARCHIVE_KEEP`, `R2_BASE_URL`, `IMG_SIGNING_ENABLED`,
 `IMG_SIGNING_KEY`, `ADMIN_SESSION_HOURS`, `PUBLIC_SITE_URL`,
-`UPLOAD_MAX_BYTES`, `TACHYON_*`, `PHOTON_*`, plus the per-feature vars the
+`UPLOAD_MAX_BYTES`, `PHOTON_*`, plus the per-feature vars the
 handlers read. See the Python sources for the full list; the Go code reads
 the same names at the same sites.
 

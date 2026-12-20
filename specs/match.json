@@ -291,44 +291,6 @@
         }
       }
     },
-    "/tachyon": {
-      "get": {
-        "operationId": "getTachyon",
-        "tags": [
-          "Presence"
-        ],
-        "summary": "The room instance a player is in",
-        "description": "The `roomInstanceId` from a player’s live presence (`?id=123`), as a BARE NUMBER — the whole body is the id, not an object around it. The single field out of what `/player` serves whole.  0 means not in an instance: no live presence, an expired row, or no usable `id`. A real instance id is never 0, so the sentinel can’t collide with one. Synthetic ids pass through as they stand — -2 is the Orientation presence the `auth` worker seeds a brand-new player with.  Ungated: the player is named by the query rather than by a token, so anyone may ask about anyone. It discloses an instance id and nothing else.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "query",
-            "required": false,
-            "description": "The account to look up. Absent or unparseable answers 0",
-            "schema": {
-              "type": "integer",
-              "example": 12345
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The instance id, or 0",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991,
-                  "description": "The player’s room instance id, or 0 when they are not in one",
-                  "example": 12345
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/clubhousesearch/mostactivenow": {
       "get": {
         "operationId": "getClubhousesearchMostactivenow",
@@ -3959,7 +3921,7 @@
           "Presence"
         ],
         "summary": "Photon connection info",
-        "description": "The realtime (Photon) credentials the caller should connect with, in a `{ success, value, error }` envelope: a freshly minted `photonAuthToken`, the Photon application ids, and the `photonRoomId` of the instance the caller is in (from their presence, falling back to the `roomInstanceId` query param). The voice fields name the Tachyon server that instance was assigned — one entry out of the `TACHYON_HOST_PORT` pool, chosen by instance id so every player in a session is handed the same one, with a generated `voiceServerId` (`tachyon-1`, `tachyon-2`, …). Both are empty when the pool is unset or the caller is in no instance. A sandbox account is picked out of the `TACHYON_HOST_PORT_SANDBOX` pool instead, the same way, with ids `dev-1`, `dev-2`, …; a caller whose token’s `rn.ver` is a build under staged rollout (`ROLLOUT_GAME_VERSIONS`, by default `20260323`; or whatever `TACHYON_ROLLOUT_GAME_VERSIONS` names instead, so a build can keep its own voice servers after its rollout ends) out of `TACHYON_HOST_PORT_ROLLOUT`, with ids `rollout-1`, `rollout-2`, …. Sandbox wins when both apply, and either special pool left unset falls back to the live one. `experiments` carries the client’s networking flags.",
+        "description": "The realtime (Photon) credentials the caller should connect with, in a `{ success, value, error }` envelope: a freshly minted `photonAuthToken`, the Photon application ids, and the `photonRoomId` of the instance the caller is in (from their presence, falling back to the `roomInstanceId` query param). The voice fields (`voiceConnectionInfo`, `voiceServerId`) are always empty: no voice server is configured.",
         "security": [
           {
             "bearerAuth": []
@@ -4017,11 +3979,11 @@
                         },
                         "voiceConnectionInfo": {
                           "type": "string",
-                          "description": "The instance’s Tachyon server, `host:port` (out of the sandbox pool for a sandbox account); empty when none is configured"
+                          "description": "Always empty (no voice server is configured)"
                         },
                         "voiceServerId": {
                           "type": "string",
-                          "description": "That server’s generated id (`tachyon-1`, …; `dev-1`, … for a sandbox account); cosmetic, empty when there is none"
+                          "description": "Always empty (no voice server is configured)"
                         },
                         "experiments": {
                           "type": "object",
