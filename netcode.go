@@ -40,6 +40,7 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
+	"net"
 )
 
 // --- XXHash32/64 (seed 0), standard algorithm ---
@@ -320,6 +321,29 @@ var (
 	hashConnectionApproved = xxHash32([]byte("Unity.Netcode.ConnectionApprovedMessage"), 0)
 )
 
+type mlapiMessage struct {
+	typeIdx int
+	payload []byte
+}
+
+// buildBatch wraps messages in one MLAPI batch datagram (24-byte header
+// with XXHash64 over the message bytes).
+func buildBatch(messages []mlapiMessage) []byte {
+	var buf bitWriter
+	for _, m := range messages {
+		buf.writeUint32BP(uint32(m.typeIdx))
+		buf.writeUint32BP(uint32(len(m.payload)))
+		buf.buf = append(buf.buf, m.payload...)
+	}
+	batch := make([]byte, mlapiBatchHeaderLen+len(buf.buf))
+	binary.LittleEndian.PutUint16(batch[0:], mlapiBatchMagic)
+	binary.LittleEndian.PutUint32(batch[4:], uint32(len(batch)))
+	binary.LittleEndian.PutUint64(batch[8:], xxHash64(buf.buf, 0))
+	binary.LittleEndian.PutUint16(batch[16:], uint16(len(messages)))
+	copy(batch[mlapiBatchHeaderLen:], buf.buf)
+	return batch
+}
+
 // buildApprovedBatch builds the MLAPI batch datagram containing one
 // ConnectionApprovedMessage with empty Payload.
 func buildApprovedBatch(versions []msgVersion, approvedIndex int, ownerClientID uint64) []byte {
@@ -335,19 +359,7 @@ func buildApprovedBatch(versions []msgVersion, approvedIndex int, ownerClientID 
 	payload.writeUint64BP(ownerClientID)
 	payload.writeInt32BP(0)  // NetworkTick
 	payload.writeUint32BP(0) // Payload string: zero chars
-
-	var msg bitWriter
-	msg.writeUint32BP(uint32(approvedIndex))
-	msg.writeUint32BP(uint32(len(payload.buf)))
-	msg.buf = append(msg.buf, payload.buf...)
-
-	batch := make([]byte, mlapiBatchHeaderLen+len(msg.buf))
-	binary.LittleEndian.PutUint16(batch[0:], mlapiBatchMagic)
-	binary.LittleEndian.PutUint32(batch[4:], uint32(len(batch)))
-	binary.LittleEndian.PutUint64(batch[8:], xxHash64(msg.buf, 0))
-	binary.LittleEndian.PutUint16(batch[16:], 1)
-	copy(batch[mlapiBatchHeaderLen:], msg.buf)
-	return batch
+	return buildBatch([]mlapiMessage{{typeIdx: approvedIndex, payload: payload.buf}})
 }
 
 // --- LiteNetLib channeled (reliable) handling + reassembly ---
@@ -464,6 +476,29 @@ func (s *voiceServer) processMLAPIBatch(peer *tachyonPeer, datagram []byte) {
 		}
 		msgPayload := payload[r.pos : r.pos+size]
 		r.pos += size
+
+		s.tachyonMu.Lock()
+		already := peer.approved
+		reqIndex := peer.approvedReqIndex
+		s.tachyonMu.Unlock()
+		if already {
+			// A genuine ConnectionRequest retransmit (same type index
+			// as the original, parses as a request) gets the cached
+			// Approved resent. Everything else from an approved peer
+			// (NamedMessages carrying voice, etc.) is relayed to the
+			// other approved peers.
+			if typeIdx == reqIndex {
+				if versions, ok := parseConnectionRequest(msgPayload); ok &&
+					versionIndexOf(versions, hashConnectionRequest) >= 0 &&
+					versionIndexOf(versions, hashConnectionApproved) >= 0 {
+					s.resendApproved(peer)
+					continue
+				}
+			}
+			s.relayMLAPIMessage(peer, typeIdx, msgPayload)
+			continue
+		}
+
 		versions, ok := parseConnectionRequest(msgPayload)
 		if !ok {
 			if s.cfg.LogPackets {
@@ -476,19 +511,6 @@ func (s *voiceServer) processMLAPIBatch(peer *tachyonPeer, datagram []byte) {
 		if reqIdx < 0 || appIdx < 0 {
 			if s.cfg.LogPackets {
 				fmt.Printf("[netcode] ConnectionRequest-like msg from %s: versions=%d reqIdx=%d appIdx=%d (hashes not found)\n", peer.addr, len(versions), reqIdx, appIdx)
-			}
-			continue
-		}
-		s.tachyonMu.Lock()
-		already := peer.approved
-		reqIndex := peer.approvedReqIndex
-		s.tachyonMu.Unlock()
-		if already {
-			// Only a genuine ConnectionRequest retransmit (same type
-			// index as the original) gets the cached Approved resent;
-			// anything else post-approval is ignored here.
-			if typeIdx == reqIndex {
-				s.resendApproved(peer)
 			}
 			continue
 		}
@@ -557,8 +579,58 @@ func tachyonChanneledPackets(peer *tachyonPeer, data []byte) [][]byte {
 	return packets
 }
 
+// relayMLAPIMessage forwards one MLAPI message from an approved peer to
+// every other approved peer. Message indices are translated by type hash
+// through each recipient's own version list (clients may register types
+// in different orders). This is a blind relay: the payload is forwarded
+// unchanged, which is how the real server's Dissonance layer effectively
+// behaves for the NamedMessage contents (it re-wraps them with sender
+// identity inside the Dissonance packet — if blind relay proves garbled
+// in live testing, the next step is parsing that inner packet).
+// Grouping is currently "all approved peers on this server" (one room
+// instance per server process in the real deployment; multiple instances
+// hashing to the same server would cross-hear until per-room grouping
+// from the ConnectionRequest payload is implemented).
+func (s *voiceServer) relayMLAPIMessage(from *tachyonPeer, typeIdx int, payload []byte) {
+	if typeIdx < 0 || typeIdx >= len(from.msgVersions) {
+		if s.cfg.LogPackets {
+			fmt.Printf("[netcode] relay: typeIdx=%d out of range for peer %d (versions=%d)\n", typeIdx, from.peerID, len(from.msgVersions))
+		}
+		return
+	}
+	hash := from.msgVersions[typeIdx].hash
+
+	type outbound struct {
+		addr    *net.UDPAddr
+		packets [][]byte
+	}
+	s.tachyonMu.Lock()
+	var outs []outbound
+	for _, target := range s.tachyonPeers {
+		if target == from || !target.approved {
+			continue
+		}
+		idx := versionIndexOf(target.msgVersions, hash)
+		if idx < 0 {
+			continue
+		}
+		batch := buildBatch([]mlapiMessage{{typeIdx: idx, payload: payload}})
+		outs = append(outs, outbound{addr: target.addr, packets: tachyonChanneledPackets(target, batch)})
+	}
+	s.tachyonMu.Unlock()
+
+	for _, out := range outs {
+		for _, p := range out.packets {
+			_, _ = s.conn.WriteToUDP(p, out.addr)
+		}
+	}
+	if s.cfg.LogPackets {
+		fmt.Printf("[netcode] relay typeIdx=%d hash=%08x size=%d from peer %d -> %d peer(s) first=%x\n", typeIdx, hash, len(payload), from.peerID, len(outs), payload[:min(len(payload), 32)])
+	}
+}
+
 func (s *voiceServer) sendApproved(peer *tachyonPeer, versions []msgVersion, approvedIndex, reqIndex int) {
-	const ownerClientID = 1
+	ownerClientID := uint64(peer.peerID) + 1 // server is clientId 0; peers get 1,2,... in connect order
 	batch := buildApprovedBatch(versions, approvedIndex, ownerClientID)
 
 	s.tachyonMu.Lock()
@@ -573,6 +645,7 @@ func (s *voiceServer) sendApproved(peer *tachyonPeer, versions []msgVersion, app
 	packets := tachyonChanneledPackets(peer, batch)
 	peer.approvedPackets = packets
 	peer.approvedReqIndex = reqIndex
+	peer.msgVersions = versions
 	peer.approved = true
 	s.tachyonMu.Unlock()
 

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
+	"net"
 	"testing"
 	"time"
 )
@@ -182,6 +183,112 @@ func buildTestRequestBatch(t *testing.T) []byte {
 	binary.LittleEndian.PutUint16(batch[16:], 1)
 	copy(batch[mlapiBatchHeaderLen:], msg.buf)
 	return batch
+}
+
+// sendRequestFragmented sends an MLAPI batch as two LiteNetLib fragments.
+func sendBatchFragmented(t *testing.T, conn *net.UDPConn, batch []byte) {
+	t.Helper()
+	half := len(batch) / 2
+	parts := [][]byte{batch[:half], batch[half:]}
+	for i, part := range parts {
+		pkt := make([]byte, 0, 10+len(part)+1)
+		hdr := make([]byte, 10)
+		hdr[0] = tachyonPropChanneled | 0x80
+		binary.LittleEndian.PutUint16(hdr[1:], uint16(i))
+		hdr[3] = 0
+		binary.LittleEndian.PutUint16(hdr[4:], 7)
+		binary.LittleEndian.PutUint16(hdr[6:], uint16(i))
+		binary.LittleEndian.PutUint16(hdr[8:], uint16(len(parts)))
+		pkt = append(pkt, hdr...)
+		pkt = append(pkt, part...)
+		pkt = append(pkt, tachyonPlaintextTrailer)
+		if _, err := conn.Write(pkt); err != nil {
+			t.Fatalf("write fragment %d: %v", i, err)
+		}
+	}
+}
+
+// readChanneledBatch reads packets until a Channeled (prop 1) packet
+// arrives and returns its batch payload (trailer stripped).
+func readChanneledBatch(t *testing.T, conn *net.UDPConn) []byte {
+	t.Helper()
+	buf := make([]byte, 8192)
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+		n, err := conn.Read(buf)
+		if err != nil {
+			t.Fatalf("read channeled: %v", err)
+		}
+		pkt := buf[:n]
+		if len(pkt) < 5 || pkt[len(pkt)-1] != tachyonPlaintextTrailer {
+			continue
+		}
+		if pkt[0]&0x1F != tachyonPropChanneled {
+			continue // ack
+		}
+		if pkt[0]&0x80 != 0 {
+			t.Fatalf("unexpected fragmented packet in test (len=%d)", n)
+		}
+		return append([]byte(nil), pkt[4:len(pkt)-1]...)
+	}
+	t.Fatal("timeout waiting for channeled batch")
+	return nil
+}
+
+func tachyonHandshakeApprove(t *testing.T, conn *net.UDPConn) {
+	t.Helper()
+	syn, _ := hexDecode("050d0000000ade21a75d5edf080000000010020013bf7f0000010000000000000000010011")
+	if _, err := conn.Write(syn); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 8192)
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, err := conn.Read(buf); err != nil {
+		t.Fatalf("read synack: %v", err)
+	}
+	sendBatchFragmented(t, conn, buildTestRequestBatch(t))
+	_ = readChanneledBatch(t, conn) // approved
+}
+
+func TestNetcodeRelayBetweenApprovedPeers(t *testing.T) {
+	srv := startVoiceTestServer(t)
+
+	alice := voiceDial(t, srv.addr)
+	bob := voiceDial(t, srv.addr)
+	tachyonHandshakeApprove(t, alice)
+	tachyonHandshakeApprove(t, bob)
+
+	// Alice sends a NamedMessage (typeIdx 3 in the test version list is
+	// out of range for our 3-entry list... use typeIdx 2 = TimeSync slot
+	// as a stand-in "any post-approval message").
+	payload := []byte{0xAA, 0xBB, 0xCC, 0xDD, 0x11, 0x22}
+	batch := buildBatch([]mlapiMessage{{typeIdx: 2, payload: payload}})
+	sendBatchFragmented(t, alice, batch)
+
+	// Bob must receive the relayed batch with identical payload.
+	got := readChanneledBatch(t, bob)
+	if len(got) < mlapiBatchHeaderLen {
+		t.Fatalf("relayed batch too short: %d", len(got))
+	}
+	r := newBitReader(got[mlapiBatchHeaderLen:])
+	idx := int(r.readUint32BP())
+	size := int(r.readUint32BP())
+	if idx != 2 {
+		t.Fatalf("relayed typeIdx = %d, want 2", idx)
+	}
+	if size != len(payload) || string(got[mlapiBatchHeaderLen+r.pos:mlapiBatchHeaderLen+r.pos+size]) != string(payload) {
+		t.Fatalf("relayed payload mismatch (size=%d)", size)
+	}
+	// Alice must not receive her own relayed message (drain acks first).
+	drain := make([]byte, 4096)
+	for {
+		_ = alice.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+		if _, err := alice.Read(drain); err != nil {
+			break
+		}
+	}
+	voiceExpectNone(t, alice, "sender must not receive own relayed message")
 }
 
 func TestNetcodeApprovesConnectionRequest(t *testing.T) {

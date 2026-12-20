@@ -196,6 +196,7 @@ type tachyonPeer struct {
 	approved         bool
 	approvedPackets  [][]byte // cached ConnectionApproved packets (verbatim resend)
 	approvedReqIndex int      // client's ConnectionRequestMessage index (from its version list)
+	msgVersions      []msgVersion
 }
 
 func startVoiceServer(cfg voiceConfig) (*voiceServer, error) {
