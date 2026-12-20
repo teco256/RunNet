@@ -1,12 +1,23 @@
 package main
 
-// Voice server: a small UDP packet forwarder for our own clients.
+// Voice server: two protocols share this one UDP port, discriminated by
+// packet format (see handleTachyon):
 //
-// Design (from the Dissonance stack in the 2025 client): the server never
-// decodes audio. Clients send Opus frames tagged with a room; the server
-// stamps the sender's identity on and forwards the bytes unchanged to the
-// other peers in that room. Everything else (capture, encode, jitter
-// buffer, playback, speaking detection) lives on the clients.
+//  1. Custom Hello/Voice protocol for our own clients (below): a small
+//     UDP forwarder. The server never decodes audio; clients send Opus
+//     frames tagged with a room string and the server stamps the sender
+//     identity on and forwards them to the other peers in that room.
+//  2. Stock-client Tachyon path: LiteNetLib handshake + Netcode approval
+//     + Dissonance protocol (dissonance.go). Room grouping there comes
+//     from the Dissonance room names clients claim in their own
+//     ClientState/DeltaChannelState packets — the Tachyon/Netcode
+//     handshake carries no instance identifier this server routes by
+//     (in a real deployment each instance gets its own Tachyon server
+//     process via matchmaking; here one process serves all instances
+//     assigned to it, with broadcast fallback when rooms are unknown).
+//
+// Everything else (capture, encode, jitter buffer, playback, speaking
+// detection) lives on the clients.
 //
 // Wire format (all integers little-endian). First byte is the packet type:
 //
@@ -28,11 +39,12 @@ package main
 //
 // The same UDP port also answers the stock client's Tachyon handshake
 // (LiteNetLib ConnectRequest -> ConnectAccept, plaintext mode trailer
-// 0x11; see handleTachyon). Tachyon auth is intentionally accept-anyone:
-// identity was already established by the HTTP login that fetched
-// connection-info, and accepting the transport handshake is what lets
-// room load proceed. Packets are discriminated by the 0x11 trailer plus
-// the LiteNetLib property byte and Syn magic (u32 == 13 at offset 1).
+// 0x11; see handleTachyon). Tachyon/Netcode/Dissonance auth is
+// intentionally accept-anyone: no JWT or token is checked on the UDP
+// path at any layer (login JWTs only gate the HTTP API and the custom
+// protocol above), and accepting the handshake is what lets room load
+// proceed. Packets are discriminated by the 0x11 trailer plus the
+// LiteNetLib property byte and Syn magic (u32 == 13 at offset 1).
 //
 // Configuration comes from static/voice.json (see voice.example.json).
 // Absent or enabled:false means no voice server; connection-info then

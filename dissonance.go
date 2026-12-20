@@ -26,6 +26,15 @@ package main
 // Anything unparsed falls back to the existing blind relay (with the
 // NamedMessage hash rewritten 1=DissonanceToServer -> 2=
 // DissonanceToClient, which the blind relay previously forgot).
+//
+// Room grouping note: the room names used for relay decisions are the
+// plaintext names clients claim in their ClientState/DeltaChannelState
+// packets. No instance identifier is taken from the Tachyon/Netcode
+// handshake (which carries none that this server routes by), and this
+// single process serves every instance assigned to it — unlike a real
+// deployment, where matchmaking assigns a dedicated Tachyon server
+// process per room instance. Peers with no known rooms fall back to
+// broadcast-to-all-approved-peers (see dissSharesRoomLocked).
 
 import (
 	"crypto/rand"
