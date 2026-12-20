@@ -116,6 +116,11 @@ Deliberate or unavoidable, all JSON-semantic unless noted:
   accept ASCII forms (the realistic client inputs are unaffected).
 - Log formatting (`[unimplemented]`/`[exception]` dumps) mirrors the
   Python lines but header maps/stack traces are Go-formatted.
+- New-account usernames are generated from word lists
+  (`RecrunPlayer1234`, `PixelRunnerPrime482`, … — see
+  `RandomUsernameCandidate` in `helpers.go`) instead of Python's
+  `user1234567890` shape. The uniqueness check against stored accounts
+  is unchanged.
 
 ## Development notes
 

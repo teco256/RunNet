@@ -392,7 +392,7 @@ func accRandomUsername() string {
 		used[Casefold(accStrOrEmpty(record["username"]))] = true
 	}
 	for {
-		candidate := fmt.Sprintf("user%010d", accRandBelow(10000000000))
+		candidate := RandomUsernameCandidate()
 		if !used[Casefold(candidate)] {
 			return candidate
 		}

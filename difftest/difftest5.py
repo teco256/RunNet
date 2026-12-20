@@ -15,11 +15,18 @@ def check(label, cond, extra=""):
         fails.append(label)
         print(f"FAIL {label} {extra}")
 
+GENWORDS = {"Astral","Atlas","Beacon","Bear","Blaze","Breezy","Builder","Byte","Cipher","Cobalt","Code","Comet","Copper","Core","Cosmic","Craft","Crafter","Creator","Dash","Den","Dreamer","Drift","Duo","Echo","Edge","Ember","Explorer","Ez","Fable","Falcon","Flint","Flux","Forge","Fox","Frost","GG","Gamer","Ghost","Glitch","Go","Golden","HQ","Halo","Harbor","Hero","Hub","Hyper","Jet","Jolt","Knight","Lab","Legend","Live","Loft","Loop","Lunar","Lynx","Maker","Mango","Maple","Marble","Max","Mystic","Neon","Nest","Nomad","Nova","One","Onyx","Orbit","Otter","Owl","Ozone","Panda","Peak","Pirate","Pixel","Play","Player","Plus","Prime","Prism","Pro","Pulse","Quantum","Quartz","Rapid","Raven","RecRun","Recrun","Retro","Rex","Rocket","Rogue","Runner","Rush","Rusty","Seeker","Shadow","Silver","Solar","Spark","Sparrow","Static","Storm","Sunny","Sync","Tiger","Traveler","Turbo","Ultra","Uno","Vapor","Vector","Velvet","Viking","Vivid","Wanderer","Wave","Wizard","Wolf","Works","X","Z","Zenith","Zephyr","Zone"}
+def _genname_repl(m):
+    tok = m.group(0)
+    parts = [p for p in re.findall(r"[A-Z]+(?=[A-Z][a-z]|$)|[A-Z][a-z]+|[a-z]+", tok)]
+    return "<randuser>" if any(p in GENWORDS for p in parts) and len(parts) >= 2 else tok
+
 def text_norm(s):
     if isinstance(s, bytes): s = s.decode("utf-8", "replace")
     s = re.sub(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<uuid>", s)
     s = re.sub(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[^\"< ]*", "<ts>", s)
     s = re.sub(r"user\d{10}", "<randuser>", s)
+    s = re.sub(r"\b[A-Z][A-Za-z0-9]{2,30}\b", _genname_repl, s)
     s = re.sub(r"\b[0-9a-f]{32}\b", "<hex32>", s)
     s = s.replace(":18001", ":PORT").replace(":18002", ":PORT")
     return s

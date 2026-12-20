@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"math/big"
 	"net/http"
 	"net/url"
 	"sort"
@@ -591,6 +592,90 @@ const UAString = "RecRun/1.0 (+https://ns.rec.run)"
 // URLQueryEscape mirrors urllib.parse.quote(x, safe="") component encoding
 // for the common cases (uses %20 not +).
 func URLQueryEscape(s string) string { return url.QueryEscape(s) }
+
+// ---------- generated usernames ----------
+//
+// New accounts get a generated handle built from random prefix/core/suffix
+// words plus digits (e.g. "RecrunPlayer1234", "PixelRunnerPrime482",
+// "Nova4821Fox") instead of the old "user1234567890" shape. The combination
+// space (dozens of words per slot × several patterns × digit ranges) keeps
+// collisions rare; callers still loop against the set of taken names.
+// Every candidate satisfies the account username rules
+// (^[A-Za-z0-9]{1,50}$ and the shared profanity policy).
+
+var usernamePrefixes = []string{
+	"Recrun", "RecRun", "Pixel", "Cosmic", "Turbo", "Glitch", "Nova", "Echo",
+	"Lunar", "Solar", "Retro", "Hyper", "Ultra", "Mystic", "Rapid", "Vivid",
+	"Quantum", "Neon", "Astral", "Frost", "Blaze", "Onyx", "Prism", "Vector",
+	"Zephyr", "Orbit", "Cipher", "Drift", "Pulse", "Spark", "Vapor", "Zenith",
+	"Cobalt", "Ember", "Fable", "Rogue", "Static", "Sunny", "Breezy", "Rusty",
+	"Golden", "Silver", "Copper", "Velvet", "Marble", "Quartz", "Ozone",
+	"Flux", "Halo", "Jolt", "Mango", "Maple", "Jet", "Rex",
+}
+
+var usernameCores = []string{
+	"Player", "Runner", "Gamer", "Explorer", "Maker", "Builder", "Creator",
+	"Wanderer", "Hero", "Legend", "Nomad", "Seeker", "Dreamer", "Crafter",
+	"Traveler", "Fox", "Wolf", "Owl", "Lynx", "Falcon", "Otter", "Panda",
+	"Tiger", "Bear", "Raven", "Sparrow", "Comet", "Rocket", "Wizard",
+	"Knight", "Pirate", "Viking", "Ghost", "Shadow", "Storm", "Flint",
+	"Harbor", "Beacon", "Atlas", "Pixel", "Echo",
+}
+
+var usernameSuffixes = []string{
+	"", "Prime", "Plus", "One", "X", "Z", "Live", "Works", "Lab", "Hub",
+	"Zone", "Wave", "Byte", "Code", "Sync", "Play", "Go", "HQ", "Max",
+	"Pro", "GG", "Ez", "Dash", "Rush", "Craft", "Forge", "Den", "Nest",
+	"Loft", "Peak", "Edge", "Core", "Loop", "Uno", "Duo", "Rex", "Flux",
+}
+
+func usernameRandBelow(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	v, err := rand.Int(rand.Reader, big.NewInt(int64(n)))
+	if err != nil {
+		return 0
+	}
+	return int(v.Int64())
+}
+
+func usernamePick(words []string) string {
+	return words[usernameRandBelow(len(words))]
+}
+
+// RandomUsernameCandidate returns one generated username candidate.
+func RandomUsernameCandidate() string {
+	for attempts := 0; attempts < 16; attempts++ {
+		prefix := usernamePick(usernamePrefixes)
+		core := usernamePick(usernameCores)
+		suffix := usernamePick(usernameSuffixes)
+		var candidate string
+		switch usernameRandBelow(8) {
+		case 0: // RecrunPlayer1234 (the canonical shape)
+			candidate = fmt.Sprintf("%s%s%04d", prefix, core, usernameRandBelow(10000))
+		case 1:
+			candidate = fmt.Sprintf("%s%s%s%03d", prefix, core, suffix, usernameRandBelow(1000))
+		case 2:
+			candidate = fmt.Sprintf("%s%s%04d", core, prefix, usernameRandBelow(10000))
+		case 3:
+			candidate = fmt.Sprintf("%s%04d%s", prefix, usernameRandBelow(10000), core)
+		case 4:
+			candidate = fmt.Sprintf("%s%s%s%02d", prefix, suffix, core, usernameRandBelow(100))
+		case 5:
+			candidate = fmt.Sprintf("%s%s%04d", core, suffix, usernameRandBelow(10000))
+		case 6:
+			candidate = prefix + core + suffix
+		default:
+			candidate = prefix + core
+		}
+		if len(candidate) <= 50 && ProfanityIsPure(candidate, false) {
+			return candidate
+		}
+	}
+	// Practically unreachable (word lists are clean); keep a safe fallback.
+	return fmt.Sprintf("RecrunPlayer%04d", usernameRandBelow(10000))
+}
 
 // IsDigitStr mirrors python str.isdigit() for ASCII ids.
 func IsDigitStr(s string) bool {

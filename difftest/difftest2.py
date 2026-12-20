@@ -14,6 +14,15 @@ TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.*$")
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 JWT_RE = re.compile(r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 USER_RE = re.compile(r"^user\d{10}$")
+GENWORDS = {"Astral","Atlas","Beacon","Bear","Blaze","Breezy","Builder","Byte","Cipher","Cobalt","Code","Comet","Copper","Core","Cosmic","Craft","Crafter","Creator","Dash","Den","Dreamer","Drift","Duo","Echo","Edge","Ember","Explorer","Ez","Fable","Falcon","Flint","Flux","Forge","Fox","Frost","GG","Gamer","Ghost","Glitch","Go","Golden","HQ","Halo","Harbor","Hero","Hub","Hyper","Jet","Jolt","Knight","Lab","Legend","Live","Loft","Loop","Lunar","Lynx","Maker","Mango","Maple","Marble","Max","Mystic","Neon","Nest","Nomad","Nova","One","Onyx","Orbit","Otter","Owl","Ozone","Panda","Peak","Pirate","Pixel","Play","Player","Plus","Prime","Prism","Pro","Pulse","Quantum","Quartz","Rapid","Raven","RecRun","Recrun","Retro","Rex","Rocket","Rogue","Runner","Rush","Rusty","Seeker","Shadow","Silver","Solar","Spark","Sparrow","Static","Storm","Sunny","Sync","Tiger","Traveler","Turbo","Ultra","Uno","Vapor","Vector","Velvet","Viking","Vivid","Wanderer","Wave","Wizard","Wolf","Works","X","Z","Zenith","Zephyr","Zone"}
+def _is_generated_name(v):
+    if USER_RE.match(v):
+        return True
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{1,30}", v):
+        return False
+    parts = [p for p in re.findall(r"[A-Z]+(?=[A-Z][a-z]|$)|[A-Z][a-z]+|[a-z]+", v)]
+    return any(p in GENWORDS for p in parts) and len(parts) >= 2
+
 
 def b64u(b):
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
@@ -44,7 +53,7 @@ def norm(v):
         v = v.replace(":18001/", "/").replace(":18002/", "/").replace("127.0.0.1:18001", "HOST").replace("127.0.0.1:18002", "HOST")
         if TS_RE.match(v): return "<ts>"
         if UUID_RE.match(v): return "<uuid>"
-        if USER_RE.match(v): return "<randuser>"
+        if _is_generated_name(v): return "<randuser>"
         if re.fullmatch(r"[0-9a-f]{64}", v): return "<nonce>"
         if JWT_RE.match(v) and v.count(".") == 2:
             c = jwt_claims(v)
@@ -105,7 +114,7 @@ def phase_auth():
     H = {"Authorization": f"Bearer {tok}"} if tok else TOK786
     compare("me-with-issued-token", "GET", "/accounts/account/me", headers=H)
     compare("account-1", "GET", "/accounts/account/1")
-    compare("account-1-search", "GET", "/accounts/account/search?name=user")
+    compare("account-1-search", "GET", "/accounts/account/search?name=")
     compare("role-dev-1", "GET", "/auth/role/developer/1")
     compare("restrictions-me", "GET", "/auth/privileges/me/restrictions", headers=H)
     rtp = pv.get("refresh_token") if isinstance(pv, dict) else None

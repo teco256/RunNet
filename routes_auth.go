@@ -317,7 +317,7 @@ func authsvcRandomUsername() string {
 		used[Casefold(authsvcStrOrEmpty(a["username"]))] = true
 	}
 	for {
-		candidate := fmt.Sprintf("user%010d", authsvcRandBelow(10000000000))
+		candidate := RandomUsernameCandidate()
 		if !used[Casefold(candidate)] {
 			return candidate
 		}
