@@ -254,7 +254,7 @@ func accDefaultAccount(accountID int) Obj {
 		"accountId":                accountID,
 		"username":                 "",
 		"displayName":              "",
-		"profileImage":             fmt.Sprintf("identicon/%d.png", accountID),
+		"profileImage":             fmt.Sprintf("identicon2/%d.png", accountID),
 		"bannerImage":              "",
 		"displayEmoji":             "",
 		"isJunior":                 false,
@@ -312,12 +312,17 @@ func accStoredAccounts() []Obj {
 
 // accProfileImage resolves the profile image to serve: accounts without a
 // custom image (unset, or the legacy DefaultProfileImage.jpg placeholder)
-// fall back to their identicon at /img/identicon/{accountId}.png.
+// fall back to their identicon at /img/identicon2/{accountId}.png. Stored
+// identicon/ values (the pre-RGBA-fix path, now edge-cached as undecodable
+// RGB PNGs) are normalised to identicon2/ as well.
 func accProfileImage(record Obj) string {
 	if v := accStrOrEmpty(record["profileImage"]); v != "" && v != "DefaultProfileImage.jpg" {
+		if strings.HasPrefix(v, "identicon/") {
+			return fmt.Sprintf("identicon2/%d.png", AsInt(record["accountId"], 0))
+		}
 		return v
 	}
-	return fmt.Sprintf("identicon/%d.png", AsInt(record["accountId"], 0))
+	return fmt.Sprintf("identicon2/%d.png", AsInt(record["accountId"], 0))
 }
 
 func accPublicDTO(record Obj) Obj {

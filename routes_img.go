@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/zlib"
 	"crypto"
 	"crypto/md5"
 	"crypto/rand"
@@ -9,9 +10,11 @@ import (
 	"crypto/sha1"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"image"
 	"image/color"
 	_ "image/gif"
@@ -849,8 +852,49 @@ func imgIdenticonPNGSize(seed string, width, height int) []byte {
 			}
 		}
 	}
+	return imgPNGEncodeRGBA(img)
+}
+
+// imgPNGEncodeRGBA encodes img as a PNG with colour type 6 (RGBA) and
+// filter-none scanlines. Go's png encoder downgrades fully-opaque images
+// to colour type 2 (RGB); the client's Photon image loader rejects those
+// (identicons rendered as the fallback image while RGBA avatar PNGs and
+// JPEGs load fine), so emit RGBA explicitly.
+func imgPNGEncodeRGBA(img *image.NRGBA) []byte {
 	var buf bytes.Buffer
-	_ = png.Encode(&buf, img)
+	buf.WriteString("\x89PNG\r\n\x1a\n")
+	writeChunk := func(typ string, data []byte) {
+		var lenBuf [4]byte
+		binary.BigEndian.PutUint32(lenBuf[:], uint32(len(data)))
+		buf.Write(lenBuf[:])
+		buf.WriteString(typ)
+		buf.Write(data)
+		crc := crc32.NewIEEE()
+		crc.Write([]byte(typ))
+		crc.Write(data)
+		var crcBuf [4]byte
+		binary.BigEndian.PutUint32(crcBuf[:], crc.Sum32())
+		buf.Write(crcBuf[:])
+	}
+	bounds := img.Bounds()
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr[0:4], uint32(bounds.Dx()))
+	binary.BigEndian.PutUint32(ihdr[4:8], uint32(bounds.Dy()))
+	ihdr[8] = 8 // bit depth
+	ihdr[9] = 6 // colour type RGBA
+	writeChunk("IHDR", ihdr)
+	var raw bytes.Buffer
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		raw.WriteByte(0)
+		off := img.PixOffset(bounds.Min.X, y)
+		raw.Write(img.Pix[off : off+bounds.Dx()*4])
+	}
+	var comp bytes.Buffer
+	zw := zlib.NewWriter(&comp)
+	_, _ = zw.Write(raw.Bytes())
+	_ = zw.Close()
+	writeChunk("IDAT", comp.Bytes())
+	writeChunk("IEND", nil)
 	return buf.Bytes()
 }
 
@@ -898,8 +942,8 @@ func imgGetIdenticon(c *Ctx) {
 	if len(ua) > 80 {
 		ua = ua[:80]
 	}
-	fmt.Printf("[identicon] %s seed=%q %dx%d sig=%q if-none-match=%q ua=%q\n",
-		c.R.Method, seed, width, height, c.Query("sig"), c.R.Header.Get("If-None-Match"), ua)
+	fmt.Printf("[identicon] %s seed=%q %dx%d sig=%q if-none-match=%q accept=%q ua=%q\n",
+		c.R.Method, seed, width, height, c.Query("sig"), c.R.Header.Get("If-None-Match"), c.R.Header.Get("Accept"), ua)
 	payload := imgIdenticonPNGSize(seed, width, height)
 	c.Header("Cache-Control", imgCacheControl)
 	// Mirror imgGetByKey: clients fetching profile/avatar images with
@@ -911,7 +955,8 @@ func imgGetIdenticon(c *Ctx) {
 		if imgEnvFlag("IMG_SIGNING_ENABLED") {
 			privateKey, loaded = imgLoadSigningKey(os.Getenv("IMG_SIGNING_KEY"))
 		}
-		if signature, ok := imgContentSignature("identicon/"+raw, payload, privateKey, loaded); ok {
+		sigKey := strings.TrimPrefix(c.R.URL.Path, "/img/")
+		if signature, ok := imgContentSignature(sigKey, payload, privateKey, loaded); ok {
 			c.Header("Content-Signature", signature)
 		}
 	}
@@ -921,6 +966,9 @@ func imgGetIdenticon(c *Ctx) {
 		c.Empty(304)
 		return
 	}
+	// Explicit length: avoids chunked encoding, which some client image
+	// loaders sit waiting on until connection close.
+	c.Header("Content-Length", strconv.Itoa(len(payload)))
 	c.Data(200, payload, "image/png")
 }
 
@@ -928,5 +976,6 @@ func registerImg(r *Router) {
 	r.Get("/", imgGetIndex)
 	r.Get("/randimg", imgGetRandimg)
 	r.Get("/identicon/{seed:path}", imgGetIdenticon)
+	r.Get("/identicon2/{seed:path}", imgGetIdenticon)
 	r.Get("/{key:path}", imgGetByKey)
 }

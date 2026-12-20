@@ -14,6 +14,11 @@ func TestIdenticonDeterministicAndMirrored(t *testing.T) {
 	if !bytes.Equal(a, b) {
 		t.Fatal("same seed must render identical bytes")
 	}
+	// Must be colour type 6 (RGBA): the client's Photon loader rejects
+	// the colour-type-2 RGB PNGs Go's encoder emits for opaque images.
+	if len(a) < 26 || a[25] != 6 {
+		t.Fatalf("PNG colour type byte = %d, want 6 (RGBA)", a[25])
+	}
 	decoded, err := png.Decode(bytes.NewReader(a))
 	if err != nil {
 		t.Fatalf("decode: %v", err)
