@@ -32,6 +32,13 @@ Built-in RecFlare rooms are seeded from `static/rooms/` +
 12-hour `data/` tar.gz archive (in `archives/`, `ARCHIVE_KEEP` env) runs at
 startup and every 12 h after.
 
+Local config with credentials — `static/discord.json` (webhook URL) and
+`static/photon.json` (Photon app ids) — is gitignored; copy the
+corresponding `static/*.example.json` template, or use the
+`PHOTON_REALTIME_APP_ID` / `PHOTON_VOICE_APP_ID` / `PHOTON_CHAT_APP_ID` /
+`PHOTON_REGION` env vars for Photon. Both files are read per-request and
+are optional (safe empty defaults when absent).
+
 Environment variables (same names/defaults as Python): `PORT` (8000),
 `HOST`, `JWT_SECRET`, `ARCHIVE_KEEP`, `R2_BASE_URL`, `IMG_SIGNING_ENABLED`,
 `IMG_SIGNING_KEY`, `ADMIN_SESSION_HOURS`, `PUBLIC_SITE_URL`,

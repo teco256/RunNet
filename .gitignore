@@ -1,5 +1,8 @@
 /data/
 /archives/
+# Local secrets/config (copy from the .example.json templates):
+/static/photon.json
+/static/discord.json
 /recrun
 *.tmp
 __pycache__/
