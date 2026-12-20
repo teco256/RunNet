@@ -8,5 +8,6 @@
   "version": "1",
   "idleTimeoutSeconds": 30,
   "maxPacketBytes": 4096,
-  "maxPeersPerRoom": 32
+  "maxPeersPerRoom": 32,
+  "logPackets": false
 }

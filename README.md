@@ -41,7 +41,11 @@ are optional (safe empty defaults when absent). Voice is configured the
 same way in `static/voice.json` (copy `static/voice.example.json`): it
 controls the UDP voice media server started alongside HTTP; absent or
 `enabled: false` disables it, and `/player/connection-info` then hands
-out empty `voiceConnectionInfo`/`voiceServerId`.
+out empty `voiceConnectionInfo`/`voiceServerId`. `publicHost` must be
+an IP literal (e.g. the VPS IPv4): stock clients `IPAddress.Parse` it
+and reject hostnames, failing room load with `FailedToConnectToVoice`.
+`logPackets: true` logs every received voice packet for protocol
+debugging.
 
 Environment variables (same names/defaults as Python): `PORT` (8000),
 `HOST`, `JWT_SECRET`, `ARCHIVE_KEEP`, `R2_BASE_URL`, `IMG_SIGNING_ENABLED`,

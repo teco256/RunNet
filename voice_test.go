@@ -8,6 +8,25 @@ import (
 	"time"
 )
 
+func TestParseVoiceConfigDefaultsAndLogPackets(t *testing.T) {
+	cfg, err := parseVoiceConfig([]byte(`{"enabled":true,"udpPort":5055,"publicHost":"203.0.113.7","logPackets":true}`))
+	if err != nil {
+		t.Fatalf("parseVoiceConfig: %v", err)
+	}
+	if !cfg.LogPackets {
+		t.Fatal("logPackets not parsed")
+	}
+	if cfg.IdleTimeoutSeconds != 30 || cfg.MaxPacketBytes != 4096 || cfg.MaxPeersPerRoom != 32 {
+		t.Fatalf("defaults not applied: %+v", cfg)
+	}
+	if cfg.ServerName == "" || cfg.Cluster == "" || cfg.Version == "" {
+		t.Fatalf("identity defaults not applied: %+v", cfg)
+	}
+	if _, err := parseVoiceConfig([]byte(`{not json`)); err == nil {
+		t.Fatal("malformed config must error")
+	}
+}
+
 func voiceTestToken(playerID int) string {
 	return EncodeJWT(Obj{
 		"sub": strconv.Itoa(playerID),

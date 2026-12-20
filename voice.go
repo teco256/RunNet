@@ -61,6 +61,11 @@ type voiceConfig struct {
 	IdleTimeoutSeconds int    `json:"idleTimeoutSeconds"`
 	MaxPacketBytes     int    `json:"maxPacketBytes"`
 	MaxPeersPerRoom    int    `json:"maxPeersPerRoom"`
+	// LogPackets logs every received packet (type/length/first bytes).
+	// For protocol debugging (e.g. capturing what a stock client's
+	// Tachyon handshake sends us); leave off in production — packet
+	// contents are logged in the clear.
+	LogPackets bool `json:"logPackets"`
 }
 
 // loadVoiceConfig reads static/voice.json. present=false when the file is
@@ -71,11 +76,27 @@ func loadVoiceConfig() (cfg voiceConfig, present bool, err error) {
 	if !ok || len(raw) == 0 {
 		return voiceConfig{}, false, nil
 	}
-	if err := json.Unmarshal(raw, &cfg); err != nil {
+	cfg, err = parseVoiceConfig(raw)
+	if err != nil {
 		return voiceConfig{}, true, err
 	}
-	cfg.normalize()
 	return cfg, true, nil
+}
+
+func parseVoiceConfig(raw []byte) (voiceConfig, error) {
+	var cfg voiceConfig
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return voiceConfig{}, err
+	}
+	cfg.normalize()
+	// The stock client's Tachyon connect splits voiceConnectionInfo on
+	// ':' and IPAddress.Parse()s the host part — hostnames are rejected
+	// before any packet is sent and room load fails with
+	// FailedToConnectToVoice. publicHost must be an IP literal.
+	if cfg.Enabled && cfg.PublicHost != "" && net.ParseIP(cfg.PublicHost) == nil {
+		fmt.Printf("[voice] WARNING publicHost %q is not an IP literal; clients using IPAddress.Parse will reject it — use the server's IPv4 address\n", cfg.PublicHost)
+	}
+	return cfg, nil
 }
 
 func (c *voiceConfig) normalize() {
@@ -207,6 +228,9 @@ func (s *voiceServer) sweepLoop() {
 }
 
 func (s *voiceServer) handle(addr *net.UDPAddr, packet []byte) {
+	if s.cfg.LogPackets {
+		s.logPacket(addr, packet)
+	}
 	switch packet[0] {
 	case voicePktHello:
 		s.handleHello(addr, packet)
@@ -217,6 +241,23 @@ func (s *voiceServer) handle(addr *net.UDPAddr, packet []byte) {
 	case voicePktPing:
 		s.handlePing(addr, packet)
 	}
+}
+
+// logPacket prints a received packet for protocol debugging. Hello
+// packets carry a JWT, so only their shape is logged, never the token.
+func (s *voiceServer) logPacket(addr *net.UDPAddr, packet []byte) {
+	if packet[0] == voicePktHello {
+		if token, off, ok := readLenPrefixed(packet, 1); ok {
+			room, _, _ := readLenPrefixed(packet, off)
+			fmt.Printf("[voice] pkt from %s type=hello tokenLen=%d room=%q totalLen=%d\n", addr, len(token), room, len(packet))
+			return
+		}
+	}
+	n := len(packet)
+	if n > 48 {
+		n = 48
+	}
+	fmt.Printf("[voice] pkt from %s type=0x%02x len=%d first=%x\n", addr, packet[0], len(packet), packet[:n])
 }
 
 // readLenPrefixed reads a u16-length-prefixed string starting at off.
