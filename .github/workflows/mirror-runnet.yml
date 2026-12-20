@@ -12,22 +12,17 @@ jobs:
   mirror:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout target repository (preserves .github)
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - name: Configure Git author
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Mirror upstream branches and tags
+      - name: Mirror repository to GitHub
         env:
           SOURCE_URL: "https://code.recuni.org/rec.run/RunNet.git"
           TARGET_URL: "https://x-access-token:${{ secrets.MIRROR_PAT }}@github.com/${{ github.repository }}.git"
         run: |
-          git remote add upstream "$SOURCE_URL"
-          git fetch upstream --prune
-          git push --force "$TARGET_URL" "refs/remotes/upstream/*:refs/heads/*"
-          git push --force "$TARGET_URL" "refs/tags/*:refs/tags/*"
+          git clone --mirror "$SOURCE_URL" mirror.git
+          cd mirror.git
+          git remote add github "$TARGET_URL"
+          git push --mirror github
