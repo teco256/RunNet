@@ -576,3 +576,294 @@ func TestNetcodeApprovedFragmentedForLargeVersionList(t *testing.T) {
 		}
 	}
 }
+
+// --- Dissonance layer tests ---
+
+// dissTestVersions mirrors the real client's registration order:
+// Approved=0, Request=1, DisconnectReason=2, NamedMessage=3, TimeSync=4.
+func dissTestVersions() []msgVersion {
+	return []msgVersion{
+		{hash: hashConnectionApproved},
+		{hash: hashConnectionRequest},
+		{hash: xxHash32([]byte("Unity.Netcode.DisconnectReasonMessage"), 0)},
+		{hash: hashNamedMessage},
+		{hash: xxHash32([]byte("Unity.Netcode.TimeSyncMessage"), 0)},
+	}
+}
+
+func approveDissPeer(t *testing.T, srv *voiceServer, conn interface {
+	Write([]byte) (int, error)
+	Read([]byte) (int, error)
+	SetReadDeadline(time.Time) error
+}) uint16 {
+	t.Helper()
+	tachyonTestSyn(t, conn)
+	versions := dissTestVersions()
+	var payload bitWriter
+	payload.writeInt32BP(int32(len(versions)))
+	for _, mv := range versions {
+		var hb [4]byte
+		binary.LittleEndian.PutUint32(hb[:], mv.hash)
+		payload.buf = append(payload.buf, hb[:]...)
+		payload.writeInt32BP(mv.version)
+	}
+	payload.buf = append(payload.buf, make([]byte, 8)...)
+	payload.writeUint32BP(4)
+	payload.buf = append(payload.buf, []byte("data")...)
+	batch := buildBatch([]mlapiMessage{{typeIdx: 1, payload: payload.buf}})
+	sendTestChanneled(t, conn, 0, batch)
+	body, _ := readApprovedBatch(t, conn)
+	r := newBitReader(body[mlapiBatchHeaderLen:])
+	if idx := r.readUint32BP(); idx != 0 {
+		t.Fatalf("approved typeIdx=%d want 0", idx)
+	}
+	return 1 // next client seq after the request packet (seq 0)
+}
+
+func sendDissNamed(t *testing.T, conn interface {
+	Write([]byte) (int, error)
+}, seq *uint16, dissPacket []byte) {
+	t.Helper()
+	var p dissWriter
+	p.u16(namedDissonanceToServer)
+	// Nfgo length prefix is fixed i32 LE, injected manually:
+	payload := make([]byte, 0, 6+len(dissPacket))
+	var hdr [6]byte
+	binary.LittleEndian.PutUint16(hdr[0:], namedDissonanceToServer)
+	binary.LittleEndian.PutUint32(hdr[2:], uint32(len(dissPacket)))
+	payload = append(payload, hdr[:]...)
+	payload = append(payload, dissPacket...)
+	batch := buildBatch([]mlapiMessage{{typeIdx: 3, payload: payload}})
+	sendTestChanneled(t, conn, *seq, batch)
+	*seq++
+	_ = p
+}
+
+// readDissPacket reads one MLAPI batch and returns its first message's
+// Dissonance packet (validating NamedMessage hash=2 retagging).
+func readDissPacket(t *testing.T, conn interface {
+	Read([]byte) (int, error)
+	SetReadDeadline(time.Time) error
+}) (pktType byte, packet []byte) {
+	t.Helper()
+	body, _ := readApprovedBatch(t, conn)
+	if binary.LittleEndian.Uint16(body[0:]) != mlapiBatchMagic {
+		t.Fatalf("bad batch magic")
+	}
+	pl := body[mlapiBatchHeaderLen:]
+	if xxHash64(pl, 0) != binary.LittleEndian.Uint64(body[8:]) {
+		t.Fatal("batch hash mismatch")
+	}
+	r := newBitReader(pl)
+	idx := r.readUint32BP()
+	size := int(r.readUint32BP())
+	if idx != 3 {
+		t.Fatalf("MLAPI typeIdx=%d want 3 (NamedMessage)", idx)
+	}
+	msg := pl[r.pos : r.pos+size]
+	if len(msg) < 6 || binary.LittleEndian.Uint16(msg[0:]) != namedDissonanceToClient {
+		t.Fatalf("named hash=%x want 2 (DissonanceToClient), msg=%x", msg[:min(2, len(msg))], msg[:min(len(msg), 16)])
+	}
+	n := int(int32(binary.LittleEndian.Uint32(msg[2:])))
+	if 6+n > len(msg) {
+		t.Fatalf("nfgo len %d exceeds payload %d", n, len(msg))
+	}
+	packet = msg[6 : 6+n]
+	if len(packet) < 3 || binary.BigEndian.Uint16(packet[0:]) != dissMagic {
+		t.Fatalf("bad diss magic %x", packet[:min(len(packet), 8)])
+	}
+	return packet[2], packet
+}
+
+func dissCodecOpus() [9]byte {
+	var c [9]byte
+	c[0] = 1 // Opus
+	binary.BigEndian.PutUint32(c[1:], 960)
+	binary.BigEndian.PutUint32(c[5:], 48000)
+	return c
+}
+
+func buildDissPacket(pktType byte, fill func(w *dissWriter)) []byte {
+	var w dissWriter
+	dissHeader(&w, pktType)
+	fill(&w)
+	return w.buf
+}
+
+func TestDissonanceHandshakeVoiceRelay(t *testing.T) {
+	srv := startVoiceTestServer(t)
+	connA := voiceDial(t, srv.addr)
+	connB := voiceDial(t, srv.addr)
+	seqA := approveDissPeer(t, srv, connA)
+	seqB := approveDissPeer(t, srv, connB)
+
+	// A: HandshakeRequest -> expect HandshakeResponse (id=1) + ClientState.
+	sendDissNamed(t, connA, &seqA, buildDissPacket(dissHandshakeRequest, func(w *dissWriter) {
+		w.codec(dissCodecOpus())
+		w.str("Alice")
+	}))
+	typ, pkt := readDissPacket(t, connA)
+	if typ != dissHandshakeResponse {
+		t.Fatalf("A first packet type=%d want HandshakeResponse(5)", typ)
+	}
+	r := newDissReader(pkt[3:])
+	session := r.u32()
+	assignedA := r.u16()
+	if session == 0 || assignedA != 1 {
+		t.Fatalf("A assignment session=%08x id=%d want nonzero/1", session, assignedA)
+	}
+	typ, _ = readDissPacket(t, connA)
+	if typ != dissClientState {
+		t.Fatalf("A second packet type=%d want ClientState(1)", typ)
+	}
+
+	// B: HandshakeRequest -> id=2, state lists both players.
+	sendDissNamed(t, connB, &seqB, buildDissPacket(dissHandshakeRequest, func(w *dissWriter) {
+		w.codec(dissCodecOpus())
+		w.str("Bob")
+	}))
+	typ, pkt = readDissPacket(t, connB)
+	if typ != dissHandshakeResponse {
+		t.Fatalf("B first packet type=%d want HandshakeResponse", typ)
+	}
+	r = newDissReader(pkt[3:])
+	if s2 := r.u32(); s2 != session {
+		t.Fatalf("B session=%08x want %08x (shared)", s2, session)
+	}
+	if idB := r.u16(); idB != 2 {
+		t.Fatalf("B assigned id=%d want 2", idB)
+	}
+	typ, statePkt := readDissPacket(t, connB)
+	if typ != dissClientState {
+		t.Fatalf("B second packet type=%d want ClientState", typ)
+	}
+	sr := newDissReader(statePkt[3:])
+	_ = sr.u32()
+	_ = sr.u16() // recipient own id
+	if count := sr.u16(); count != 2 {
+		t.Fatalf("state playerCount=%d want 2", count)
+	}
+	names := map[string]uint16{}
+	for i := 0; i < 2; i++ {
+		nm := sr.str()
+		names[nm] = sr.u16()
+		_ = sr.codec()
+	}
+	if names["Alice"] != 1 || names["Bob"] != 2 {
+		t.Fatalf("state players=%v want Alice=1 Bob=2", names)
+	}
+	// A gets a state broadcast mentioning Bob.
+	typ, _ = readDissPacket(t, connA)
+	if typ != dissClientState {
+		t.Fatalf("A broadcast type=%d want ClientState", typ)
+	}
+
+	// A sends VoiceData (claimed sender 999 must be rewritten to Alice).
+	opus := []byte("fake-opus-audio-bytes")
+	voicePkt := buildDissPacket(dissVoiceData, func(w *dissWriter) {
+		w.u32(session)
+		w.u16(999) // claimed sender (must be ignored)
+		w.u8(0x85) // descriptor|0x80
+		w.u16(42)  // seq
+		w.u16(1)   // channel count
+		w.u16(7)   // channel id
+		w.u16(0)   // channel field
+		w.segment(opus)
+	})
+	sendDissNamed(t, connA, &seqA, voicePkt)
+
+	typ, relay := readDissPacket(t, connB)
+	if typ != dissServerRelayUnrel {
+		t.Fatalf("B voice packet type=%d want ServerRelayUnreliable(8)", typ)
+	}
+	rr := newDissReader(relay[3:])
+	if s := rr.u32(); s != session {
+		t.Fatalf("relay session=%08x want %08x", s, session)
+	}
+	if sender := rr.str(); sender != "Alice" {
+		t.Fatalf("relay sender=%q want Alice", sender)
+	}
+	if d := rr.u8(); d != 0x85 {
+		t.Fatalf("relay descriptor=%02x want 85", d)
+	}
+	if seq := rr.u16(); seq != 42 {
+		t.Fatalf("relay seq=%d want 42", seq)
+	}
+	if ch := rr.u16(); ch != 1 {
+		t.Fatalf("relay chanCount=%d want 1", ch)
+	}
+	if id := rr.u16(); id != 7 {
+		t.Fatalf("relay chanId=%d want 7", id)
+	}
+	_ = rr.u16()
+	if got := rr.segment(); string(got) != string(opus) {
+		t.Fatalf("relay opus=%q want %q", got, opus)
+	}
+	if !rr.ok {
+		t.Fatal("relay parse incomplete")
+	}
+
+	// A must receive nothing for its own voice (LiteNetLib acks for its
+	// own packets are fine and expected).
+	expectNoChanneled(t, connA, 400*time.Millisecond)
+
+	// Room grouping: A joins room1, B joins room2 -> voice blocked.
+	// (DeltaChannelState packets are relayed to the other peer; consume
+	// them.)
+	sendDissNamed(t, connA, &seqA, buildDissPacket(dissDeltaChannelState, func(w *dissWriter) {
+		w.u32(session)
+		w.u8(1)
+		w.u16(999)
+		w.str("room1")
+	}))
+	if typ, _ := readDissPacket(t, connB); typ != dissDeltaChannelState {
+		t.Fatalf("B delta relay type=%d want 9", typ)
+	}
+	sendDissNamed(t, connB, &seqB, buildDissPacket(dissDeltaChannelState, func(w *dissWriter) {
+		w.u32(session)
+		w.u8(1)
+		w.u16(999)
+		w.str("room2")
+	}))
+	if typ, _ := readDissPacket(t, connA); typ != dissDeltaChannelState {
+		t.Fatalf("A delta relay type=%d want 9", typ)
+	}
+	sendDissNamed(t, connA, &seqA, voicePkt)
+	expectNoChanneled(t, connB, 400*time.Millisecond)
+
+	// B joins room1 too -> voice flows again.
+	sendDissNamed(t, connB, &seqB, buildDissPacket(dissDeltaChannelState, func(w *dissWriter) {
+		w.u32(session)
+		w.u8(1)
+		w.u16(2)
+		w.str("room1")
+	}))
+	if typ, _ := readDissPacket(t, connA); typ != dissDeltaChannelState {
+		t.Fatalf("A delta relay2 type=%d want 9", typ)
+	}
+	sendDissNamed(t, connA, &seqA, voicePkt)
+	if typ, _ := readDissPacket(t, connB); typ != dissServerRelayUnrel {
+		t.Fatalf("B voice after shared room type=%d want 8", typ)
+	}
+}
+
+// expectNoChanneled fails if any LiteNetLib Channeled packet arrives
+// within d (acks/pings are ignored).
+func expectNoChanneled(t *testing.T, conn interface {
+	Read([]byte) (int, error)
+	SetReadDeadline(time.Time) error
+}, d time.Duration) {
+	t.Helper()
+	buf := make([]byte, 8192)
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		_ = conn.SetReadDeadline(time.Now().Add(d))
+		n, err := conn.Read(buf)
+		if err != nil {
+			return // deadline = only acks/nothing arrived
+		}
+		if n >= 1 && buf[0]&0x1F == tachyonPropChanneled {
+			t.Fatalf("unexpected channeled packet (%d bytes)", n)
+		}
+	}
+}

@@ -180,6 +180,10 @@ type voiceServer struct {
 	tachyonPeers   map[string]*tachyonPeer
 	nextTachyonID  int32
 	tachyonTraffic int // packets seen after handshake (for logging/tests)
+
+	// Dissonance-layer server state (see dissonance.go), guarded by tachyonMu.
+	dissSessionID uint32
+	dissNextID    uint16
 }
 
 type tachyonPeer struct {
@@ -197,6 +201,14 @@ type tachyonPeer struct {
 	approvedPackets  [][]byte // cached ConnectionApproved packets (verbatim resend)
 	approvedReqIndex int      // client's ConnectionRequestMessage index (from its version list)
 	msgVersions      []msgVersion
+
+	// Dissonance-layer state (see dissonance.go), guarded by tachyonMu.
+	dissID        uint16 // server-assigned Dissonance client id (0 = unassigned)
+	dissName      string
+	dissCodec     [9]byte
+	dissHasCodec  bool
+	dissRooms     map[string]bool
+	dissAnnounced bool
 }
 
 func startVoiceServer(cfg voiceConfig) (*voiceServer, error) {
@@ -263,13 +275,16 @@ func (s *voiceServer) sweepLoop() {
 		s.mu.Unlock()
 
 		s.tachyonMu.Lock()
+		var dissOuts []dissOutbound
 		for key, peer := range s.tachyonPeers {
 			if peer.lastSeen.Before(cutoff) {
 				delete(s.tachyonPeers, key)
+				dissOuts = append(dissOuts, s.dissPeerRemovedLocked(peer)...)
 				fmt.Printf("[tachyon] %s peer %d (conn %d) timed out\n", s.cfg.ServerName, peer.peerID, peer.connectionID)
 			}
 		}
 		s.tachyonMu.Unlock()
+		s.writeOutbound(dissOuts)
 	}
 }
 
@@ -387,11 +402,14 @@ func (s *voiceServer) handleTachyon(addr *net.UDPAddr, packet []byte) bool {
 		return true
 	case tachyonPropDisconnect:
 		s.tachyonMu.Lock()
+		var dissOuts []dissOutbound
 		if peer := s.tachyonPeers[addr.String()]; peer != nil {
 			delete(s.tachyonPeers, addr.String())
+			dissOuts = s.dissPeerRemovedLocked(peer)
 			fmt.Printf("[tachyon] %s peer %d (conn %d) disconnected\n", s.cfg.ServerName, peer.peerID, peer.connectionID)
 		}
 		s.tachyonMu.Unlock()
+		s.writeOutbound(dissOuts)
 		return true
 	case tachyonPropAck:
 		s.tachyonMu.Lock()

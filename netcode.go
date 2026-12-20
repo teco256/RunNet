@@ -484,9 +484,9 @@ func (s *voiceServer) processMLAPIBatch(peer *tachyonPeer, datagram []byte) {
 		if already {
 			// A genuine ConnectionRequest retransmit (same type index
 			// as the original, parses as a request) gets the cached
-			// Approved resent. Everything else from an approved peer
-			// (NamedMessages carrying voice, etc.) is relayed to the
-			// other approved peers.
+			// Approved resent. Dissonance NamedMessages are handled by
+			// the server-role protocol in dissonance.go; everything
+			// else is blind-relayed to the other approved peers.
 			if typeIdx == reqIndex {
 				if versions, ok := parseConnectionRequest(msgPayload); ok &&
 					versionIndexOf(versions, hashConnectionRequest) >= 0 &&
@@ -494,6 +494,11 @@ func (s *voiceServer) processMLAPIBatch(peer *tachyonPeer, datagram []byte) {
 					s.resendApproved(peer)
 					continue
 				}
+			}
+			if typeIdx >= 0 && typeIdx < len(peer.msgVersions) &&
+				peer.msgVersions[typeIdx].hash == hashNamedMessage &&
+				s.processNamedMessage(peer, msgPayload) {
+				continue
 			}
 			s.relayMLAPIMessage(peer, typeIdx, msgPayload)
 			continue
@@ -582,15 +587,11 @@ func tachyonChanneledPackets(peer *tachyonPeer, data []byte) [][]byte {
 // relayMLAPIMessage forwards one MLAPI message from an approved peer to
 // every other approved peer. Message indices are translated by type hash
 // through each recipient's own version list (clients may register types
-// in different orders). This is a blind relay: the payload is forwarded
-// unchanged, which is how the real server's Dissonance layer effectively
-// behaves for the NamedMessage contents (it re-wraps them with sender
-// identity inside the Dissonance packet — if blind relay proves garbled
-// in live testing, the next step is parsing that inner packet).
-// Grouping is currently "all approved peers on this server" (one room
-// instance per server process in the real deployment; multiple instances
-// hashing to the same server would cross-hear until per-room grouping
-// from the ConnectionRequest payload is implemented).
+// in different orders). This is the fallback path for message types the
+// Dissonance layer in dissonance.go does not parse; DissonanceToServer
+// NamedMessages are retagged to DissonanceToClient here. Grouping is
+// currently "all approved peers on this server" (see dissonance.go for
+// per-room voice grouping).
 func (s *voiceServer) relayMLAPIMessage(from *tachyonPeer, typeIdx int, payload []byte) {
 	if typeIdx < 0 || typeIdx >= len(from.msgVersions) {
 		if s.cfg.LogPackets {
@@ -599,6 +600,15 @@ func (s *voiceServer) relayMLAPIMessage(from *tachyonPeer, typeIdx int, payload 
 		return
 	}
 	hash := from.msgVersions[typeIdx].hash
+	if hash == hashNamedMessage && len(payload) >= 2 &&
+		binary.LittleEndian.Uint16(payload[0:]) == namedDissonanceToServer {
+		// Blind-relayed NamedMessages must be retagged
+		// DissonanceToClient or recipients' handlers (registered
+		// for type 2) will never fire.
+		cp := append([]byte(nil), payload...)
+		binary.LittleEndian.PutUint16(cp[0:], namedDissonanceToClient)
+		payload = cp
+	}
 
 	type outbound struct {
 		addr    *net.UDPAddr
