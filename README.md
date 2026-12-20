@@ -158,6 +158,7 @@ Everything is one `package main` at the repo root.
 ## Credits
 
 - API specs from [RecFlare](https://recflare.net/docs).
+- Client decompilation tooling: [Cpp2IL](https://github.com/SamboyCoding/Cpp2IL) (IL2CPP → IL/ISIL recovery) and [ILSpy](https://github.com/icsharpcode/ILSpy) (.NET decompiler). Both were used to decompile the 2025 Rec Room client — the recovered Tachyon and RecNet client code is what made sense of the wire protocols this server's voice support is built on.
 - If you use RunNet for your own revival, **please give credit.**
 
 ## License
