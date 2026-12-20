@@ -188,6 +188,12 @@ type tachyonPeer struct {
 	peerID       int32 // server-assigned, sent in ConnectAccept
 	sessionByte  byte  // bits 5-6 session/generation byte; 0 for first connection
 	lastSeen     time.Time
+
+	// LiteNetLib reliable-channel state (channel 0).
+	nextSeq        uint16
+	frags          map[uint16]*fragAssembly
+	approved       bool
+	approvedPacket []byte // cached ConnectionApproved packet for retransmit requests
 }
 
 func startVoiceServer(cfg voiceConfig) (*voiceServer, error) {
@@ -378,7 +384,16 @@ func (s *voiceServer) handleTachyon(addr *net.UDPAddr, packet []byte) bool {
 		}
 		s.tachyonMu.Unlock()
 		return true
-	case tachyonPropChanneled, tachyonPropAck:
+	case tachyonPropAck:
+		s.tachyonMu.Lock()
+		peer := s.tachyonPeers[addr.String()]
+		if peer != nil {
+			peer.lastSeen = time.Now()
+			s.tachyonTraffic++
+		}
+		s.tachyonMu.Unlock()
+		return peer != nil
+	case tachyonPropChanneled:
 		s.tachyonMu.Lock()
 		peer := s.tachyonPeers[addr.String()]
 		if peer != nil {
@@ -396,6 +411,7 @@ func (s *voiceServer) handleTachyon(addr *net.UDPAddr, packet []byte) bool {
 			}
 			fmt.Printf("[tachyon] pkt from %s prop=%d len=%d first=%x\n", addr, prop, len(packet), packet[:n])
 		}
+		s.tachyonChanneledData(peer, body)
 		return true
 	}
 	return false
@@ -412,6 +428,7 @@ func (s *voiceServer) tachyonSyn(addr *net.UDPAddr, connectionID int64, sessionB
 			connectionID: connectionID,
 			peerID:       s.nextTachyonID,
 			sessionByte:  sessionByte,
+			frags:        map[uint16]*fragAssembly{},
 		}
 		s.nextTachyonID++
 		s.tachyonPeers[key] = peer

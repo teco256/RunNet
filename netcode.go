@@ -1,0 +1,448 @@
+package main
+
+// Minimal Unity Netcode (MLAPI) client-handshake responder, enough for
+// the stock client's TachyonClient to complete NetworkManager.StartClient
+// against this fake server:
+//
+//   - Client sends (over LiteNetLib channeled/reliable, possibly
+//     fragmented) one MLAPI batch containing a ConnectionRequestMessage:
+//     version list, 8-byte config hash, connection data (the 1917-byte
+//     RSA-wrapped payload — ignored entirely, see below).
+//   - Server replies with one batch containing a ConnectionApprovedMessage:
+//     echo of the client's version list, OwnerClientId=1, NetworkTick=0,
+//     Payload="" (empty!).
+//
+// The empty payload is the accept-anyone trick: the client's
+// OnClientConnectedCallback handler (BAOFAOBLAMJ.CDJMICBEALM) checks
+// RecRoom_ConnectionInfo (= our Payload); empty means "no session-key
+// exchange", it completes the connect task immediately and the LiteNetLib
+// encrypt layer stays in plaintext mode (0x11 trailer) for the session.
+// Any non-empty payload would be RSA-decrypted with the client's
+// ephemeral key and fail — the real server's RSA private key is
+// unavailable (the public half is hard-coded in the client), so empty
+// is the only viable fake.
+//
+// Batch framing (NetworkMessageManager): 24-byte header
+//   u16 magic=4448, u16 pad, i32 batchSize(total), u64 XXHash64(payload,0),
+//   u16 count, 6 pad bytes; then per message: BitPacked uint32 typeIndex,
+//   BitPacked uint32 size, payload bytes. MessageType is an INDEX into
+//   the peer's message-handler table; we locate ConnectionApprovedMessage
+//   by XXHash32("Unity.Netcode.ConnectionApprovedMessage") within the
+//   version list the client itself sends in its ConnectionRequest.
+
+import (
+	"encoding/binary"
+	"fmt"
+)
+
+// --- XXHash32/64 (seed 0), standard algorithm ---
+
+const (
+	xx32Prime1 uint32 = 2654435761
+	xx32Prime2 uint32 = 2246822519
+	xx32Prime3 uint32 = 3266489917
+	xx32Prime4 uint32 = 668265263
+	xx32Prime5 uint32 = 374761393
+)
+
+func xxHash32(data []byte, seed uint32) uint32 {
+	n := len(data)
+	var h uint32
+	i := 0
+	if n >= 16 {
+		v1 := seed + xx32Prime1 + xx32Prime2
+		v2 := seed + xx32Prime2
+		v3 := seed
+		v4 := seed - xx32Prime1
+		for ; i+16 <= n; i += 16 {
+			v1 += binary.LittleEndian.Uint32(data[i:]) * xx32Prime2
+			v1 = rotl32(v1, 13) * xx32Prime1
+			v2 += binary.LittleEndian.Uint32(data[i+4:]) * xx32Prime2
+			v2 = rotl32(v2, 13) * xx32Prime1
+			v3 += binary.LittleEndian.Uint32(data[i+8:]) * xx32Prime2
+			v3 = rotl32(v3, 13) * xx32Prime1
+			v4 += binary.LittleEndian.Uint32(data[i+12:]) * xx32Prime2
+			v4 = rotl32(v4, 13) * xx32Prime1
+		}
+		h = rotl32(v1, 1) + rotl32(v2, 7) + rotl32(v3, 12) + rotl32(v4, 18)
+	} else {
+		h = seed + xx32Prime5
+	}
+	h += uint32(n)
+	for ; i+4 <= n; i += 4 {
+		h += binary.LittleEndian.Uint32(data[i:]) * xx32Prime3
+		h = rotl32(h, 17) * xx32Prime4
+	}
+	for ; i < n; i++ {
+		h += uint32(data[i]) * xx32Prime5
+		h = rotl32(h, 11) * xx32Prime1
+	}
+	h ^= h >> 15
+	h *= xx32Prime2
+	h ^= h >> 13
+	h *= xx32Prime3
+	h ^= h >> 16
+	return h
+}
+
+const (
+	xx64Prime1 uint64 = 11400714785074694791
+	xx64Prime2 uint64 = 14029467366897019727
+	xx64Prime3 uint64 = 1609587929392839161
+	xx64Prime4 uint64 = 9650029242287828579
+	xx64Prime5 uint64 = 2870177450012600261
+)
+
+func xxHash64(data []byte, seed uint64) uint64 {
+	n := len(data)
+	var h uint64
+	i := 0
+	if n >= 32 {
+		v1 := seed + xx64Prime1 + xx64Prime2
+		v2 := seed + xx64Prime2
+		v3 := seed
+		v4 := seed - xx64Prime1
+		for ; i+32 <= n; i += 32 {
+			v1 += binary.LittleEndian.Uint64(data[i:]) * xx64Prime2
+			v1 = rotl64(v1, 31) * xx64Prime1
+			v2 += binary.LittleEndian.Uint64(data[i+8:]) * xx64Prime2
+			v2 = rotl64(v2, 31) * xx64Prime1
+			v3 += binary.LittleEndian.Uint64(data[i+16:]) * xx64Prime2
+			v3 = rotl64(v3, 31) * xx64Prime1
+			v4 += binary.LittleEndian.Uint64(data[i+24:]) * xx64Prime2
+			v4 = rotl64(v4, 31) * xx64Prime1
+		}
+		h = rotl64(v1, 1) + rotl64(v2, 7) + rotl64(v3, 12) + rotl64(v4, 18)
+		mergeRound := func(acc, val uint64) uint64 {
+			val *= xx64Prime2
+			val = rotl64(val, 31)
+			val *= xx64Prime1
+			acc ^= val
+			return acc*xx64Prime1 + xx64Prime4
+		}
+		h = mergeRound(h, v1)
+		h = mergeRound(h, v2)
+		h = mergeRound(h, v3)
+		h = mergeRound(h, v4)
+	} else {
+		h = seed + xx64Prime5
+	}
+	h += uint64(n)
+	for ; i+8 <= n; i += 8 {
+		k := binary.LittleEndian.Uint64(data[i:])
+		k *= xx64Prime2
+		k = rotl64(k, 31)
+		k *= xx64Prime1
+		h ^= k
+		h = rotl64(h, 27)*xx64Prime1 + xx64Prime4
+	}
+	if i+4 <= n {
+		h ^= uint64(binary.LittleEndian.Uint32(data[i:])) * xx64Prime1
+		h = rotl64(h, 23)*xx64Prime2 + xx64Prime3
+		i += 4
+	}
+	for ; i < n; i++ {
+		h ^= uint64(data[i]) * xx64Prime5
+		h = rotl64(h, 11) * xx64Prime1
+	}
+	h ^= h >> 33
+	h *= xx64Prime2
+	h ^= h >> 29
+	h *= xx64Prime3
+	h ^= h >> 32
+	return h
+}
+
+func rotl32(x uint32, r uint) uint32 { return x<<r | x>>(32-r) }
+func rotl64(x uint64, r uint) uint64 { return x<<r | x>>(64-r) }
+
+// --- BitPacked integers (Unity Netcode BytePacker) ---
+// Encoding: little-endian integer (value<<3)|nBytes where nBytes is the
+// total byte count (1..5 for u32, 1..9 for u64), minimal n that fits.
+
+type bitWriter struct{ buf []byte }
+
+func (w *bitWriter) writeUint64BP(v uint64) {
+	// Smallest n (1..8) such that (v<<3)|n fits in n bytes. n=8 is
+	// encoded with low bits 0, which the reader maps back to 8.
+	for n := uint64(1); n <= 8; n++ {
+		enc := v<<3 | n
+		if n == 8 || enc < uint64(1)<<(8*n) {
+			var tmp [8]byte
+			for i := uint64(0); i < n; i++ {
+				tmp[i] = byte(enc >> (8 * i))
+			}
+			w.buf = append(w.buf, tmp[:n]...)
+			return
+		}
+	}
+}
+
+func (w *bitWriter) writeUint32BP(v uint32) { w.writeUint64BP(uint64(v)) }
+
+func (w *bitWriter) writeInt32BP(v int32) {
+	w.writeUint32BP(uint32(v<<1) ^ uint32(v>>31))
+}
+
+type bitReader struct {
+	buf []byte
+	pos int
+	ok  bool
+}
+
+func newBitReader(buf []byte) *bitReader { return &bitReader{buf: buf, ok: true} }
+
+func (r *bitReader) readUint64BP() uint64 {
+	if !r.ok || r.pos >= len(r.buf) {
+		r.ok = false
+		return 0
+	}
+	n := uint64(r.buf[r.pos] & 0x07)
+	if n == 0 {
+		n = 8 // encoded 8-byte form has low bits 0
+	}
+	if r.pos+int(n) > len(r.buf) {
+		r.ok = false
+		return 0
+	}
+	var v uint64
+	for i := uint64(0); i < n; i++ {
+		v |= uint64(r.buf[r.pos+int(i)]) << (8 * i)
+	}
+	r.pos += int(n)
+	return v >> 3
+}
+
+func (r *bitReader) readUint32BP() uint32 {
+	v := r.readUint64BP()
+	if v > 0xFFFFFFFF {
+		r.ok = false
+		return 0
+	}
+	return uint32(v)
+}
+
+func (r *bitReader) readInt32BP() int32 {
+	u := r.readUint32BP()
+	return int32(u>>1) ^ -int32(u&1)
+}
+
+// --- MLAPI batch + ConnectionRequest/Approved ---
+
+const (
+	mlapiBatchMagic     = 4448
+	mlapiBatchHeaderLen = 24
+)
+
+type msgVersion struct {
+	hash    uint32
+	version int32
+}
+
+// parseConnectionRequest tries to parse a message payload as a
+// ConnectionRequestMessage. Returns its version list and whether the
+// list contains both handshake message hashes.
+func parseConnectionRequest(payload []byte) (versions []msgVersion, ok bool) {
+	r := newBitReader(payload)
+	count := r.readInt32BP()
+	if !r.ok || count <= 0 || count > 4096 {
+		return nil, false
+	}
+	versions = make([]msgVersion, 0, count)
+	for i := int32(0); i < count; i++ {
+		h := r.readUint32BP()
+		v := r.readInt32BP()
+		if !r.ok {
+			return nil, false
+		}
+		versions = append(versions, msgVersion{hash: h, version: v})
+	}
+	if r.pos+8 > len(payload) {
+		return nil, false // config hash doesn't fit: not a ConnectionRequest
+	}
+	return versions, true
+}
+
+func versionIndexOf(versions []msgVersion, hash uint32) int {
+	for i, mv := range versions {
+		if mv.hash == hash {
+			return i
+		}
+	}
+	return -1
+}
+
+var (
+	hashConnectionRequest  = xxHash32([]byte("Unity.Netcode.ConnectionRequestMessage"), 0)
+	hashConnectionApproved = xxHash32([]byte("Unity.Netcode.ConnectionApprovedMessage"), 0)
+)
+
+// buildApprovedBatch builds the MLAPI batch datagram containing one
+// ConnectionApprovedMessage with empty Payload.
+func buildApprovedBatch(versions []msgVersion, approvedIndex int, ownerClientID uint64) []byte {
+	var payload bitWriter
+	payload.writeInt32BP(int32(len(versions)))
+	for _, mv := range versions {
+		payload.writeUint32BP(mv.hash)
+		payload.writeInt32BP(mv.version)
+	}
+	payload.writeUint64BP(ownerClientID)
+	payload.writeInt32BP(0)  // NetworkTick
+	payload.writeUint32BP(0) // Payload string: zero chars
+
+	var msg bitWriter
+	msg.writeUint32BP(uint32(approvedIndex))
+	msg.writeUint32BP(uint32(len(payload.buf)))
+	msg.buf = append(msg.buf, payload.buf...)
+
+	batch := make([]byte, mlapiBatchHeaderLen+len(msg.buf))
+	binary.LittleEndian.PutUint16(batch[0:], mlapiBatchMagic)
+	binary.LittleEndian.PutUint32(batch[4:], uint32(len(batch)))
+	binary.LittleEndian.PutUint64(batch[8:], xxHash64(msg.buf, 0))
+	binary.LittleEndian.PutUint16(batch[16:], 1)
+	copy(batch[mlapiBatchHeaderLen:], msg.buf)
+	return batch
+}
+
+// --- LiteNetLib channeled (reliable) handling + reassembly ---
+
+type fragAssembly struct {
+	total int
+	parts [][]byte
+	got   int
+}
+
+// tachyonChanneledData processes one LiteNetLib Channeled packet body
+// (trailer already stripped by the caller in handleTachyon via the
+// packet slice; here packet includes header byte). It reassembles
+// fragments, sends per-packet acks, and on a complete MLAPI batch
+// looks for a ConnectionRequest to approve.
+func (s *voiceServer) tachyonChanneledData(peer *tachyonPeer, packet []byte) {
+	// packet[0] header, [1:3] seq u16, [3] channel.
+	if len(packet) < 4 {
+		return
+	}
+	seq := binary.LittleEndian.Uint16(packet[1:])
+	fragmented := packet[0]&0x80 != 0
+	var data []byte
+	if !fragmented {
+		data = packet[4:]
+	} else {
+		if len(packet) < 10 {
+			return
+		}
+		fragID := binary.LittleEndian.Uint16(packet[4:])
+		fragPart := int(binary.LittleEndian.Uint16(packet[6:]))
+		fragTotal := int(binary.LittleEndian.Uint16(packet[8:]))
+		if fragTotal <= 0 || fragTotal > 1024 || fragPart < 0 || fragPart >= fragTotal {
+			return
+		}
+		s.tachyonMu.Lock()
+		asm := peer.frags[fragID]
+		if asm == nil || asm.total != fragTotal {
+			asm = &fragAssembly{total: fragTotal, parts: make([][]byte, fragTotal)}
+			peer.frags[fragID] = asm
+		}
+		if asm.parts[fragPart] == nil {
+			part := make([]byte, len(packet)-10)
+			copy(part, packet[10:])
+			asm.parts[fragPart] = part
+			asm.got++
+		}
+		complete := asm.got == asm.total
+		if complete {
+			data = nil
+			for _, p := range asm.parts {
+				data = append(data, p...)
+			}
+			delete(peer.frags, fragID)
+		}
+		s.tachyonMu.Unlock()
+		if !complete {
+			s.sendTachyonAck(peer, seq)
+			return
+		}
+	}
+	s.sendTachyonAck(peer, seq)
+	s.processMLAPIBatch(peer, data)
+}
+
+func (s *voiceServer) sendTachyonAck(peer *tachyonPeer, seq uint16) {
+	ack := make([]byte, 8)
+	ack[0] = tachyonPropAck | (peer.sessionByte << 5)
+	binary.LittleEndian.PutUint16(ack[1:], seq)
+	// bytes 3..6: ack mask = 0 (only the latest sequence is acked)
+	ack[7] = tachyonPlaintextTrailer
+	_, _ = s.conn.WriteToUDP(ack, peer.addr)
+}
+
+func (s *voiceServer) processMLAPIBatch(peer *tachyonPeer, datagram []byte) {
+	if len(datagram) < mlapiBatchHeaderLen {
+		return
+	}
+	if binary.LittleEndian.Uint16(datagram[0:]) != mlapiBatchMagic {
+		return
+	}
+	if int32(binary.LittleEndian.Uint32(datagram[4:])) != int32(len(datagram)) {
+		return
+	}
+	payload := datagram[mlapiBatchHeaderLen:]
+	if xxHash64(payload, 0) != binary.LittleEndian.Uint64(datagram[8:]) {
+		if s.cfg.LogPackets {
+			fmt.Printf("[netcode] batch hash mismatch from %s (dropping)\n", peer.addr)
+		}
+		return
+	}
+	count := int(binary.LittleEndian.Uint16(datagram[16:]))
+	r := newBitReader(payload)
+	for i := 0; i < count; i++ {
+		_ = r.readUint32BP() // type index (resolved against request's own list below)
+		size := int(r.readUint32BP())
+		if !r.ok || size < 0 || r.pos+size > len(payload) {
+			return
+		}
+		msgPayload := payload[r.pos : r.pos+size]
+		r.pos += size
+		if peer.approved {
+			continue
+		}
+		versions, ok := parseConnectionRequest(msgPayload)
+		if !ok {
+			continue
+		}
+		reqIdx := versionIndexOf(versions, hashConnectionRequest)
+		appIdx := versionIndexOf(versions, hashConnectionApproved)
+		if reqIdx < 0 || appIdx < 0 {
+			continue
+		}
+		s.sendApproved(peer, versions, appIdx)
+	}
+}
+
+func (s *voiceServer) sendApproved(peer *tachyonPeer, versions []msgVersion, approvedIndex int) {
+	const ownerClientID = 1
+	batch := buildApprovedBatch(versions, approvedIndex, ownerClientID)
+
+	s.tachyonMu.Lock()
+	if peer.approvedPacket != nil {
+		cached := peer.approvedPacket
+		s.tachyonMu.Unlock()
+		_, _ = s.conn.WriteToUDP(cached, peer.addr)
+		return
+	}
+	packet := make([]byte, 0, 4+len(batch)+1)
+	hdr := make([]byte, 4)
+	hdr[0] = tachyonPropChanneled | (peer.sessionByte << 5)
+	binary.LittleEndian.PutUint16(hdr[1:], peer.nextSeq)
+	peer.nextSeq++
+	// hdr[3] = channel 0
+	packet = append(packet, hdr...)
+	packet = append(packet, batch...)
+	packet = append(packet, tachyonPlaintextTrailer)
+	peer.approvedPacket = packet
+	peer.approved = true
+	s.tachyonMu.Unlock()
+
+	_, _ = s.conn.WriteToUDP(packet, peer.addr)
+	fmt.Printf("[netcode] %s approved tachyon peer %d (conn %d, ownerClientId=%d)\n", s.cfg.ServerName, peer.peerID, peer.connectionID, ownerClientID)
+}
