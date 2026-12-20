@@ -1,3 +1,5 @@
+![logo](runnet.png)
+
 # RunNet
 
 **A RecNet emulator with a built-in Tachyon server, written in Go.**
