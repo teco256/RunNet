@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"encoding/hex"
 	"net"
 	"strconv"
 	"testing"
@@ -186,6 +187,59 @@ func TestVoiceForwardsBetweenRoomPeers(t *testing.T) {
 		t.Fatalf("bad pong: %v", buf[:n])
 	}
 }
+
+func TestTachyonSynAck(t *testing.T) {
+	srv := startVoiceTestServer(t)
+	conn := voiceDial(t, srv.addr)
+
+	// The exact Syn packet captured from the stock client (37 bytes):
+	// property 5, magic 13, connectionId ticks, peerId 0, sockaddr
+	// 127.0.0.1:5055, empty connect key, 0x11 trailer.
+	syn, err := hexDecode("050d0000000ade21a75d5edf080000000010020013bf7f0000010000000000000000010011")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write(syn); err != nil {
+		t.Fatalf("write syn: %v", err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buf := make([]byte, 4096)
+	n, err := conn.Read(buf)
+	if err != nil {
+		t.Fatalf("read synack: %v", err)
+	}
+	want, _ := hexDecode("060ade21a75d5edf0800000000000011")
+	if string(buf[:n]) != string(want) {
+		t.Fatalf("synack = %x, want %x", buf[:n], want)
+	}
+
+	// Retransmitted Syn gets the identical SynAck (same peer id).
+	if _, err := conn.Write(syn); err != nil {
+		t.Fatalf("write syn2: %v", err)
+	}
+	n, err = conn.Read(buf)
+	if err != nil {
+		t.Fatalf("read synack2: %v", err)
+	}
+	if string(buf[:n]) != string(want) {
+		t.Fatalf("synack2 = %x, want %x", buf[:n], want)
+	}
+
+	// Ping -> Pong with echoed sequence number.
+	ping := []byte{0x03, 0x34, 0x12, 1, 0, 0, 0, 0, 0, 0, 0, 0x11}
+	if _, err := conn.Write(ping); err != nil {
+		t.Fatalf("write ping: %v", err)
+	}
+	n, err = conn.Read(buf)
+	if err != nil {
+		t.Fatalf("read pong: %v", err)
+	}
+	if n != 12 || buf[0]&0x1F != tachyonPropPong || buf[1] != 0x34 || buf[2] != 0x12 || buf[11] != 0x11 {
+		t.Fatalf("bad pong: %x", buf[:n])
+	}
+}
+
+func hexDecode(s string) ([]byte, error) { return hex.DecodeString(s) }
 
 func TestVoiceRejectsBadTokenAndUnknownSession(t *testing.T) {
 	srv := startVoiceTestServer(t)
