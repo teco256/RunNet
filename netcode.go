@@ -371,6 +371,9 @@ func (s *voiceServer) tachyonChanneledData(peer *tachyonPeer, packet []byte) {
 		fragPart := int(binary.LittleEndian.Uint16(packet[6:]))
 		fragTotal := int(binary.LittleEndian.Uint16(packet[8:]))
 		if fragTotal <= 0 || fragTotal > 1024 || fragPart < 0 || fragPart >= fragTotal {
+			if s.cfg.LogPackets {
+				fmt.Printf("[netcode] bad fragment header from %s: id=%d part=%d total=%d len=%d\n", peer.addr, fragID, fragPart, fragTotal, len(packet))
+			}
 			return
 		}
 		s.tachyonMu.Lock()
@@ -393,6 +396,9 @@ func (s *voiceServer) tachyonChanneledData(peer *tachyonPeer, packet []byte) {
 			}
 			delete(peer.frags, fragID)
 		}
+		if s.cfg.LogPackets {
+			fmt.Printf("[netcode] fragment from %s: id=%d part=%d/%d got=%d complete=%v\n", peer.addr, fragID, fragPart, fragTotal, asm.got, complete)
+		}
 		s.tachyonMu.Unlock()
 		if !complete {
 			s.sendTachyonAck(peer, seq)
@@ -414,12 +420,21 @@ func (s *voiceServer) sendTachyonAck(peer *tachyonPeer, seq uint16) {
 
 func (s *voiceServer) processMLAPIBatch(peer *tachyonPeer, datagram []byte) {
 	if len(datagram) < mlapiBatchHeaderLen {
+		if s.cfg.LogPackets {
+			fmt.Printf("[netcode] short datagram from %s len=%d first=%x\n", peer.addr, len(datagram), datagram[:min(len(datagram), 16)])
+		}
 		return
 	}
 	if binary.LittleEndian.Uint16(datagram[0:]) != mlapiBatchMagic {
+		if s.cfg.LogPackets {
+			fmt.Printf("[netcode] bad batch magic from %s: %04x len=%d first=%x\n", peer.addr, binary.LittleEndian.Uint16(datagram[0:]), len(datagram), datagram[:min(len(datagram), 32)])
+		}
 		return
 	}
 	if int32(binary.LittleEndian.Uint32(datagram[4:])) != int32(len(datagram)) {
+		if s.cfg.LogPackets {
+			fmt.Printf("[netcode] batch size mismatch from %s: field=%d actual=%d\n", peer.addr, binary.LittleEndian.Uint32(datagram[4:]), len(datagram))
+		}
 		return
 	}
 	payload := datagram[mlapiBatchHeaderLen:]
@@ -441,11 +456,17 @@ func (s *voiceServer) processMLAPIBatch(peer *tachyonPeer, datagram []byte) {
 		r.pos += size
 		versions, ok := parseConnectionRequest(msgPayload)
 		if !ok {
+			if s.cfg.LogPackets {
+				fmt.Printf("[netcode] msg typeIdx=%d size=%d from %s is not a ConnectionRequest (first=%x)\n", typeIdx, size, peer.addr, msgPayload[:min(len(msgPayload), 24)])
+			}
 			continue
 		}
 		reqIdx := versionIndexOf(versions, hashConnectionRequest)
 		appIdx := versionIndexOf(versions, hashConnectionApproved)
 		if reqIdx < 0 || appIdx < 0 {
+			if s.cfg.LogPackets {
+				fmt.Printf("[netcode] ConnectionRequest-like msg from %s: versions=%d reqIdx=%d appIdx=%d (hashes not found)\n", peer.addr, len(versions), reqIdx, appIdx)
+			}
 			continue
 		}
 		s.tachyonMu.Lock()

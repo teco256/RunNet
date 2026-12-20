@@ -234,6 +234,9 @@ func (s *voiceServer) serve() {
 			return // conn closed
 		}
 		if n == 0 || n > s.cfg.MaxPacketBytes {
+			if s.cfg.LogPackets && n > 0 {
+				fmt.Printf("[voice] %s dropped oversized packet len=%d (max=%d) first=%x\n", s.cfg.ServerName, n, s.cfg.MaxPacketBytes, buf[:min(n, 16)])
+			}
 			continue
 		}
 		// Copy: the buffer is reused on the next read, and handlers may
@@ -348,6 +351,9 @@ const (
 // packet is not Tachyon (let the Hello/Voice protocol see it).
 func (s *voiceServer) handleTachyon(addr *net.UDPAddr, packet []byte) bool {
 	if len(packet) < 2 || packet[len(packet)-1] != tachyonPlaintextTrailer {
+		if s.cfg.LogPackets && len(packet) >= 1 && packet[0]&0x1F == tachyonPropChanneled {
+			fmt.Printf("[tachyon] %s channeled packet with bad trailer %02x len=%d first=%x\n", s.cfg.ServerName, packet[len(packet)-1], len(packet), packet[:min(len(packet), 24)])
+		}
 		return false
 	}
 	prop := packet[0] & 0x1F
