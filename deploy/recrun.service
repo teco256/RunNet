@@ -9,7 +9,7 @@ Environment=PORT=80
 ExecStart=/root/backend-go/recrun
 Restart=always
 RestartSec=2
-MemoryMax=320M
+MemoryMax=900M
 LimitNOFILE=65535
 
 [Install]
