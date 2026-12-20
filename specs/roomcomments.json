@@ -1,0 +1,384 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare roomcomments",
+    "description": "Room comments for recflare, a private-server reimplementation of the Rec Room\nbackend — the notes a player pins in a room’s scene, each with a message, a bubble\nstyle and the point in the subroom it floats at.\n\nReads are public — a comment is a fixture of the room, so no token is needed. Writing\nneeds one, since the comment is signed with the caller’s account id.\n\n`Unread` is always true. Nothing marks a comment read, and it is read state rather\nthan a per-viewer flag: the create response carries `Unread: true` for the author’s\nown brand-new comment too.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://roomcomments.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An `access_token` from the auth worker’s `POST /connect/token`."
+      }
+    }
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Service"
+        ],
+        "summary": "Health check",
+        "description": "Liveness probe for the roomcomments worker. No auth.",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "roomcomments"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/comments/get/{roomId}": {
+      "get": {
+        "operationId": "getCommentsGetByRoomId",
+        "tags": [
+          "Room Comments"
+        ],
+        "summary": "A room’s comments",
+        "description": "The comments pinned in a room, newest first. Public — a comment is a fixture of the room and the client fetches the list on load, so no token is needed. `Unread` is always true; nothing marks a comment read.  `minId` is an EXCLUSIVE cursor, which is why the client’s \"give me everything\" sentinel is `-1` rather than `0`: a client holding comments up to id N polls with `minId=N` and gets only what was written since. `count` caps the page (default 100, max 500`); because the order is newest-first, a fresh client asking a busy room for 100 gets the 100 that are actually on the wall rather than the oldest hundred.  An unknown room simply has no comments — `[]`, not a 404.",
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            },
+            "description": "The room to read"
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            },
+            "description": "How many to serve (default 100, clamped to 1–500)"
+          },
+          {
+            "name": "minId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            },
+            "description": "Exclusive id cursor; `-1` (the default) serves the newest page"
+          },
+          {
+            "name": "subRoomId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            },
+            "description": "Narrow to one subroom; omitted, the whole room’s comments are served"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The room’s comments, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "CommentId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Autoincrement id; also the `minId` cursor for the read",
+                        "example": 12345
+                      },
+                      "RoomId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "SubRoomId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The subroom whose scene the comment is pinned in",
+                        "example": 12345
+                      },
+                      "AccountId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The player who wrote it",
+                        "example": 12345
+                      },
+                      "CreatedAt": {
+                        "type": "string",
+                        "description": "ISO-8601 UTC"
+                      },
+                      "Message": {
+                        "type": "string"
+                      },
+                      "Style": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The bubble style the client rendered it with",
+                        "example": 12345
+                      },
+                      "Unread": {
+                        "type": "boolean",
+                        "description": "Always true. Read state rather than a per-viewer flag, and nothing marks a comment read — the create response says true for the author’s own new comment too."
+                      },
+                      "PositionX": {
+                        "type": "number"
+                      },
+                      "PositionY": {
+                        "type": "number"
+                      },
+                      "PositionZ": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "CommentId",
+                      "RoomId",
+                      "SubRoomId",
+                      "AccountId",
+                      "CreatedAt",
+                      "Message",
+                      "Style",
+                      "Unread",
+                      "PositionX",
+                      "PositionY",
+                      "PositionZ"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/comments/create/{roomId}": {
+      "post": {
+        "operationId": "postCommentsCreateByRoomId",
+        "tags": [
+          "Room Comments"
+        ],
+        "summary": "Leave a comment in a room",
+        "description": "Pins a comment in a subroom’s scene at the given point. The author is the bearer token’s account — the body carries no account id.  Answers the created comment itself, so the client can render the bubble it just placed without re-fetching the list. `Unread` is true on it like everywhere else — it is read state, not a per-viewer flag, and the author’s own new comment is no exception.  `positionX/Y/Z` arrive as a C# float’s round-trip text and go back out as numbers. A blank `message` or a missing `subRoomId` is a 400; longer than 1000 characters is truncated rather than rejected.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            },
+            "description": "The room to comment in"
+          }
+        ],
+        "requestBody": {
+          "description": "The comment, form-encoded as the client posts it",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "description": "The comment text; an empty message is rejected"
+                  },
+                  "subRoomId": {
+                    "type": "string",
+                    "description": "The subroom to pin it in (integer, as text)"
+                  },
+                  "style": {
+                    "description": "Bubble style (integer, as text); defaults to 0",
+                    "type": "string"
+                  },
+                  "positionX": {
+                    "description": "Scene position (float, as text); defaults to 0",
+                    "type": "string"
+                  },
+                  "positionY": {
+                    "description": "Scene position (float, as text); defaults to 0",
+                    "type": "string"
+                  },
+                  "positionZ": {
+                    "description": "Scene position (float, as text); defaults to 0",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message",
+                  "subRoomId"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "description": "The comment text; an empty message is rejected"
+                  },
+                  "subRoomId": {
+                    "type": "string",
+                    "description": "The subroom to pin it in (integer, as text)"
+                  },
+                  "style": {
+                    "description": "Bubble style (integer, as text); defaults to 0",
+                    "type": "string"
+                  },
+                  "positionX": {
+                    "description": "Scene position (float, as text); defaults to 0",
+                    "type": "string"
+                  },
+                  "positionY": {
+                    "description": "Scene position (float, as text); defaults to 0",
+                    "type": "string"
+                  },
+                  "positionZ": {
+                    "description": "Scene position (float, as text); defaults to 0",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message",
+                  "subRoomId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The comment as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "CommentId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Autoincrement id; also the `minId` cursor for the read",
+                      "example": 12345
+                    },
+                    "RoomId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "SubRoomId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The subroom whose scene the comment is pinned in",
+                      "example": 12345
+                    },
+                    "AccountId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The player who wrote it",
+                      "example": 12345
+                    },
+                    "CreatedAt": {
+                      "type": "string",
+                      "description": "ISO-8601 UTC"
+                    },
+                    "Message": {
+                      "type": "string"
+                    },
+                    "Style": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The bubble style the client rendered it with",
+                      "example": 12345
+                    },
+                    "Unread": {
+                      "type": "boolean",
+                      "description": "Always true. Read state rather than a per-viewer flag, and nothing marks a comment read — the create response says true for the author’s own new comment too."
+                    },
+                    "PositionX": {
+                      "type": "number"
+                    },
+                    "PositionY": {
+                      "type": "number"
+                    },
+                    "PositionZ": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "CommentId",
+                    "RoomId",
+                    "SubRoomId",
+                    "AccountId",
+                    "CreatedAt",
+                    "Message",
+                    "Style",
+                    "Unread",
+                    "PositionX",
+                    "PositionY",
+                    "PositionZ"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unusable room id, blank message, or missing subroom (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    }
+  }
+}

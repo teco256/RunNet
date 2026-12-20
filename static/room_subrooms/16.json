@@ -1,0 +1,19 @@
+{
+  "SubRoomId": 16,
+  "RoomId": 11,
+  "CreatorAccountId": null,
+  "UnitySceneId": "e122fe98-e7db-49e8-a1b1-105424b6e1f0",
+  "Name": "River",
+  "LastModeratedSaveModerationState": 0,
+  "IsSandbox": false,
+  "MaxPlayers": 8,
+  "Accessibility": 1,
+  "ShouldAutoStageSaves": true,
+  "StagedSubRoomDataSaveId": null,
+  "CurrentSave": null,
+  "DataBlob": "",
+  "RoomDataBlob": "",
+  "DataSavedAt": "",
+  "PersistenceVersion": 0,
+  "InventionUsage": ""
+}

@@ -1,0 +1,19 @@
+{
+  "SubRoomId": 15,
+  "RoomId": 10,
+  "CreatorAccountId": null,
+  "UnitySceneId": "65ddbb48-5a01-4e3e-972d-e5c7419e2bc3",
+  "Name": "Drive-in",
+  "LastModeratedSaveModerationState": 0,
+  "IsSandbox": false,
+  "MaxPlayers": 8,
+  "Accessibility": 1,
+  "ShouldAutoStageSaves": true,
+  "StagedSubRoomDataSaveId": null,
+  "CurrentSave": null,
+  "DataBlob": "",
+  "RoomDataBlob": "",
+  "DataSavedAt": "",
+  "PersistenceVersion": 0,
+  "InventionUsage": ""
+}

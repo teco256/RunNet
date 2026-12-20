@@ -1,0 +1,882 @@
+{
+  "Rooms_ContinuePlaying_WatchHome": {
+    "id": "Rooms_ContinuePlaying_WatchHome",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ContinuePlaying",
+    "source": "Recent",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Continue Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_FriendsPlaying_WatchHome": {
+    "id": "Rooms_FriendsPlaying_WatchHome",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_FriendsPlaying",
+    "source": "FriendPresence",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Friends are Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_HotRooms_WatchHome": {
+    "id": "Rooms_HotRooms_WatchHome",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_HotRooms",
+    "source": "Hot",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Hot Rooms\",\"supportsDedupe\":false,\"numRows\":2,\"sizePerPlatform\":\"\",\"backgroundColor\":\"#F3DDCE\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_RRO_WatchHome": {
+    "id": "Rooms_RRO_WatchHome",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_RRO",
+    "source": "Hot",
+    "sourceMetadata": "rro",
+    "displayMetadata": "{\"DisplayTitle\":\"Rec Room Originals\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Items_Featured_WatchHome": {
+    "id": "Items_Featured_WatchHome",
+    "sectionType": 4,
+    "sectionSubType": "Items_Featured",
+    "source": "Store",
+    "sourceMetadata": "FeaturedItems",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Items_FeaturedCustom_WatchHome": {
+    "id": "Items_FeaturedCustom_WatchHome",
+    "sectionType": 8,
+    "sectionSubType": "Items_FeaturedCustom",
+    "source": "Featured",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Inventions_Featured_WatchHome": {
+    "id": "Inventions_Featured_WatchHome",
+    "sectionType": 2,
+    "sectionSubType": "Inventions_Featured",
+    "source": "FeaturedInventions",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Inventions_FeaturedDormSkins_WatchHome": {
+    "id": "Inventions_FeaturedDormSkins_WatchHome",
+    "sectionType": 2,
+    "sectionSubType": "Inventions_FeaturedDormSkins",
+    "source": "FeaturedDormSkins",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Events_My_WatchHome": {
+    "id": "Events_My_WatchHome",
+    "sectionType": 5,
+    "sectionSubType": "Events_My",
+    "source": "MyEvents",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Clubs_My_WatchHome": {
+    "id": "Clubs_My_WatchHome",
+    "sectionType": 3,
+    "sectionSubType": "Clubs_My",
+    "source": "ClubsIBelongTo",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Top5_WatchHome": {
+    "id": "Top5_WatchHome",
+    "sectionType": 7,
+    "sectionSubType": "Top5",
+    "source": "",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_ForYou_PlayHighlight": {
+    "id": "Rooms_ForYou_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ForYou",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "foryou",
+    "displayMetadata": "{\"DisplayTitle\":\"Recommended For You\",\"supportsDedupe\":true,\"numRows\":2,\"sizePerPlatform\":\"\",\"backgroundColor\":\"#F3DDCE\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_HotRooms_PlayHighlight": {
+    "id": "Rooms_HotRooms_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_HotRooms",
+    "source": "Hot",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Hot Rooms\",\"supportsDedupe\":true,\"numRows\":1}"
+  },
+  "Rooms_New_PlayHighlight": {
+    "id": "Rooms_New_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_New",
+    "source": "Hot",
+    "sourceMetadata": "new",
+    "displayMetadata": "{\"DisplayTitle\":\"New\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_RRO_PlayHighlight": {
+    "id": "Rooms_RRO_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_RRO",
+    "source": "Hot",
+    "sourceMetadata": "rro",
+    "displayMetadata": "{\"DisplayTitle\":\"Rec Room Originals\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_ContinuePlaying_PlayHighlight": {
+    "id": "Rooms_ContinuePlaying_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ContinuePlaying",
+    "source": "Recent",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Continue Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Rising_PlayHighlight": {
+    "id": "Rooms_Rising_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Rising",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "rising",
+    "displayMetadata": "{\"DisplayTitle\":\"Rising Rooms\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_MyFavorites_PlayHighlight": {
+    "id": "Rooms_MyFavorites_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MyFavorites",
+    "source": "MyFavorites",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"My Favorites\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"all=highlight_scale_150\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_FriendsPlaying_PlayHighlight": {
+    "id": "Rooms_FriendsPlaying_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_FriendsPlaying",
+    "source": "FriendPresence",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Friends are Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_TopEarning_PlayHighlight": {
+    "id": "Rooms_TopEarning_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_TopEarning",
+    "source": "PlaylistById",
+    "sourceMetadata": "65380152",
+    "displayMetadata": "{\"DisplayTitle\":\"Top Earning\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_MySubscriptions_PlayHighlight": {
+    "id": "Rooms_MySubscriptions_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MySubscriptions",
+    "source": "MySubscriptions",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"My Subscriptions\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_EarnRoomCurrency_AlgoEndpoint_PlayHighlight": {
+    "id": "Rooms_EarnRoomCurrency_AlgoEndpoint_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_EarnRoomCurrency_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "earnroomcurrency_algo",
+    "displayMetadata": "{\"DisplayTitle\":\"Earn Room Currency\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Roleplay_AlgoEndpoint_PlayHighlight": {
+    "id": "Rooms_Roleplay_AlgoEndpoint_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Roleplay_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "roleplay_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Roleplay\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Casual_AlgoEndpoint_PlayHighlight": {
+    "id": "Rooms_Casual_AlgoEndpoint_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Casual_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "casual_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Casual\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Horror_AlgoEndpoint_PlayHighlight": {
+    "id": "Rooms_Horror_AlgoEndpoint_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Horror_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "horror_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Horror\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Battle_AlgoEndpoint_PlayHighlight": {
+    "id": "Rooms_Battle_AlgoEndpoint_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Battle_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "battle_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Battle\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Explore_AlgoEndpoint_PlayHighlight": {
+    "id": "Rooms_Explore_AlgoEndpoint_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Explore_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "explore_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Explore\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Quests_AlgoEndpoint_PlayHighlight": {
+    "id": "Rooms_Quests_AlgoEndpoint_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Quests_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "quests_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Quests\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Hangout_AlgoEndpoint_PlayHighlight": {
+    "id": "Rooms_Hangout_AlgoEndpoint_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Hangout_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "hangout_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Hangout\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_InkShowcase_PlayHighlight": {
+    "id": "Rooms_InkShowcase_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_InkShowcase",
+    "source": "PlaylistById",
+    "sourceMetadata": "52548973",
+    "displayMetadata": "{\"DisplayTitle\":\"Ink Showcase\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Featured_PlayHighlight": {
+    "id": "Rooms_Featured_PlayHighlight",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Featured",
+    "source": "Featured",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Featured\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_ForYou_CommunityBoard": {
+    "id": "Rooms_ForYou_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ForYou",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "foryou",
+    "displayMetadata": "{\"DisplayTitle\":\"Recommended For You\",\"supportsDedupe\":true,\"numRows\":2,\"sizePerPlatform\":\"\",\"backgroundColor\":\"#F3DDCE\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_HotRooms_CommunityBoard": {
+    "id": "Rooms_HotRooms_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_HotRooms",
+    "source": "Hot",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Hot Rooms\",\"supportsDedupe\":true,\"numRows\":1}"
+  },
+  "Rooms_New_CommunityBoard": {
+    "id": "Rooms_New_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_New",
+    "source": "Hot",
+    "sourceMetadata": "new",
+    "displayMetadata": "{\"DisplayTitle\":\"New\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_RRO_CommunityBoard": {
+    "id": "Rooms_RRO_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_RRO",
+    "source": "Hot",
+    "sourceMetadata": "rro",
+    "displayMetadata": "{\"DisplayTitle\":\"Rec Room Originals\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_ContinuePlaying_CommunityBoard": {
+    "id": "Rooms_ContinuePlaying_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ContinuePlaying",
+    "source": "Recent",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Continue Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Rising_CommunityBoard": {
+    "id": "Rooms_Rising_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Rising",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "rising",
+    "displayMetadata": "{\"DisplayTitle\":\"Rising Rooms\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_MyFavorites_CommunityBoard": {
+    "id": "Rooms_MyFavorites_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MyFavorites",
+    "source": "MyFavorites",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"My Favorites\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"all=highlight_scale_150\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_FriendsPlaying_CommunityBoard": {
+    "id": "Rooms_FriendsPlaying_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_FriendsPlaying",
+    "source": "FriendPresence",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Friends are Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_TopEarning_CommunityBoard": {
+    "id": "Rooms_TopEarning_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_TopEarning",
+    "source": "PlaylistById",
+    "sourceMetadata": "65380152",
+    "displayMetadata": "{\"DisplayTitle\":\"Top Earning\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_MySubscriptions_CommunityBoard": {
+    "id": "Rooms_MySubscriptions_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MySubscriptions",
+    "source": "MySubscriptions",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"My Subscriptions\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_EarnRoomCurrency_AlgoEndpoint_CommunityBoard": {
+    "id": "Rooms_EarnRoomCurrency_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_EarnRoomCurrency_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "earnroomcurrency_algo",
+    "displayMetadata": "{\"DisplayTitle\":\"Earn Room Currency\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Roleplay_AlgoEndpoint_CommunityBoard": {
+    "id": "Rooms_Roleplay_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Roleplay_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "roleplay_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Roleplay\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Casual_AlgoEndpoint_CommunityBoard": {
+    "id": "Rooms_Casual_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Casual_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "casual_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Casual\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Horror_AlgoEndpoint_CommunityBoard": {
+    "id": "Rooms_Horror_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Horror_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "horror_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Horror\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Battle_AlgoEndpoint_CommunityBoard": {
+    "id": "Rooms_Battle_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Battle_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "battle_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Battle\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Explore_AlgoEndpoint_CommunityBoard": {
+    "id": "Rooms_Explore_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Explore_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "explore_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Explore\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Quests_AlgoEndpoint_CommunityBoard": {
+    "id": "Rooms_Quests_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Quests_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "quests_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Quests\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Hangout_AlgoEndpoint_CommunityBoard": {
+    "id": "Rooms_Hangout_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Hangout_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "hangout_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Hangout\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_InkShowcase_CommunityBoard": {
+    "id": "Rooms_InkShowcase_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_InkShowcase",
+    "source": "PlaylistById",
+    "sourceMetadata": "52548973",
+    "displayMetadata": "{\"DisplayTitle\":\"Ink Showcase\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_Featured_CommunityBoard": {
+    "id": "Rooms_Featured_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Featured",
+    "source": "Featured",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Featured\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  "Rooms_ForYou_PlayMenuTabs": {
+    "id": "Rooms_ForYou_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ForYou",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "foryou",
+    "displayMetadata": "{\"DisplayTitle\":\"Recommended For You\",\"numRows\":1}"
+  },
+  "Rooms_HotRooms_PlayMenuTabs": {
+    "id": "Rooms_HotRooms_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_HotRooms",
+    "source": "Hot",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_HotRooms\",\"numRows\":1}"
+  },
+  "Rooms_New_PlayMenuTabs": {
+    "id": "Rooms_New_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_New",
+    "source": "Hot",
+    "sourceMetadata": "new",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_New\",\"numRows\":1}"
+  },
+  "Rooms_RRO_PlayMenuTabs": {
+    "id": "Rooms_RRO_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_RRO",
+    "source": "Hot",
+    "sourceMetadata": "rro",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_RRO\",\"numRows\":1}"
+  },
+  "Rooms_ContinuePlaying_PlayMenuTabs": {
+    "id": "Rooms_ContinuePlaying_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ContinuePlaying",
+    "source": "Recent",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_ContinuePlaying\",\"numRows\":1}"
+  },
+  "Rooms_Rising_PlayMenuTabs": {
+    "id": "Rooms_Rising_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Rising",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "rising",
+    "displayMetadata": "{\"DisplayTitle\":\"Rising Rooms\",\"numRows\":1}"
+  },
+  "Rooms_MyFavorites_PlayMenuTabs": {
+    "id": "Rooms_MyFavorites_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MyFavorites",
+    "source": "MyFavorites",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_MyFavorites\",\"numRows\":1}"
+  },
+  "Rooms_FriendsPlaying_PlayMenuTabs": {
+    "id": "Rooms_FriendsPlaying_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_FriendsPlaying",
+    "source": "FriendPresence",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_FriendsPlaying\",\"numRows\":1}"
+  },
+  "Rooms_TopEarning_PlayMenuTabs": {
+    "id": "Rooms_TopEarning_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_TopEarning",
+    "source": "PlaylistById",
+    "sourceMetadata": "65380152",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_TopEarning\",\"numRows\":1}"
+  },
+  "Rooms_MySubscriptions_PlayMenuTabs": {
+    "id": "Rooms_MySubscriptions_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MySubscriptions",
+    "source": "MySubscriptions",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_MySubscriptions\",\"numRows\":1}"
+  },
+  "Rooms_EarnRoomCurrency_AlgoEndpoint_PlayMenuTabs": {
+    "id": "Rooms_EarnRoomCurrency_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_EarnRoomCurrency_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "earnroomcurrency_algo",
+    "displayMetadata": "{\"DisplayTitle\":\"Earn Room Currency\",\"numRows\":1}"
+  },
+  "Rooms_Roleplay_AlgoEndpoint_PlayMenuTabs": {
+    "id": "Rooms_Roleplay_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Roleplay_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "roleplay_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Roleplay\",\"numRows\":1}"
+  },
+  "Rooms_Casual_AlgoEndpoint_PlayMenuTabs": {
+    "id": "Rooms_Casual_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Casual_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "casual_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Casual\",\"numRows\":1}"
+  },
+  "Rooms_Horror_AlgoEndpoint_PlayMenuTabs": {
+    "id": "Rooms_Horror_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Horror_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "horror_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Horror\",\"numRows\":1}"
+  },
+  "Rooms_Battle_AlgoEndpoint_PlayMenuTabs": {
+    "id": "Rooms_Battle_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Battle_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "battle_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Battle\",\"numRows\":1}"
+  },
+  "Rooms_Explore_AlgoEndpoint_PlayMenuTabs": {
+    "id": "Rooms_Explore_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Explore_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "explore_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Explore\",\"numRows\":1}"
+  },
+  "Rooms_Quests_AlgoEndpoint_PlayMenuTabs": {
+    "id": "Rooms_Quests_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Quests_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "quests_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Quests\",\"numRows\":1}"
+  },
+  "Rooms_Hangout_AlgoEndpoint_PlayMenuTabs": {
+    "id": "Rooms_Hangout_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Hangout_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "hangout_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Hangout\",\"numRows\":1}"
+  },
+  "Rooms_InkShowcase_PlayMenuTabs": {
+    "id": "Rooms_InkShowcase_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_InkShowcase",
+    "source": "PlaylistById",
+    "sourceMetadata": "52548973",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_InkShowcase\",\"numRows\":1}"
+  },
+  "Rooms_Featured_PlayMenuTabs": {
+    "id": "Rooms_Featured_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Featured",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "featured",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_Featured\",\"numRows\":1}"
+  },
+  "RoomCategories_Creative_PlayCategories": {
+    "id": "RoomCategories_Creative_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Creative",
+    "source": "Search",
+    "sourceMetadata": "^RunTheBlock",
+    "displayMetadata": "{\"DisplayTitle\":\"RunTheBlock\",\"query\":\"^RunTheBlock\"}"
+  },
+  "RoomCategories_Featured_PlayCategories": {
+    "id": "RoomCategories_Featured_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Featured",
+    "source": "Search",
+    "sourceMetadata": "#featured",
+    "displayMetadata": "{\"DisplayTitle\":\"Featured\",\"query\":\"#featured\"}"
+  },
+  "RoomCategories_Quests_PlayCategories": {
+    "id": "RoomCategories_Quests_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Quests",
+    "source": "Search",
+    "sourceMetadata": "#quest #rro",
+    "displayMetadata": "{\"DisplayTitle\":\"QUESTS\",\"query\":\"#quest #rro\"}"
+  },
+  "RoomCategories_Shooters_PlayCategories": {
+    "id": "RoomCategories_Shooters_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Shooters",
+    "source": "Search",
+    "sourceMetadata": "^PlayerChase | ^DrillSim2  | ^Extreme-Dropper | ^FleeTheRisingLava | ^BrokenGuns | ^ZombieCitySim.2 ",
+    "displayMetadata": "{\"DisplayTitle\":\"State of the Art\",\"query\":\"^PlayerChase | ^DrillSim2  | ^Extreme-Dropper | ^FleeTheRisingLava | ^BrokenGuns | ^ZombieCitySim.2 \"}"
+  },
+  "RoomCategories_Sports_PlayCategories": {
+    "id": "RoomCategories_Sports_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Sports",
+    "source": "Search",
+    "sourceMetadata": "#sports #rro | #pvp #rro",
+    "displayMetadata": "{\"DisplayTitle\":\"SPORTS & PVP\",\"query\":\"#sports #rro | #pvp #rro\"}"
+  },
+  "RoomCategories_StuntRunner_PlayCategories": {
+    "id": "RoomCategories_StuntRunner_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_StuntRunner",
+    "source": "Search",
+    "sourceMetadata": "#stuntrunner #community",
+    "displayMetadata": "{\"DisplayTitle\":\"COMMUNITY\",\"query\":\"#stuntrunner #community\"}"
+  },
+  "StoreCategories_Featured_StoreCategories": {
+    "id": "StoreCategories_Featured_StoreCategories",
+    "sectionType": 4,
+    "sectionSubType": "StoreCategories_Featured",
+    "source": "StoreCategory",
+    "sourceMetadata": "StoreFeatured",
+    "displayMetadata": "{\"DisplayTitle\":\"Featured\",\"icon\":1}"
+  },
+  "StoreCategories_Appearance_StoreCategories": {
+    "id": "StoreCategories_Appearance_StoreCategories",
+    "sectionType": 4,
+    "sectionSubType": "StoreCategories_Appearance",
+    "source": "StoreCategory",
+    "sourceMetadata": "StoreClothing",
+    "displayMetadata": "{\"DisplayTitle\":\"Appearance\",\"icon\":2}"
+  },
+  "StoreCategories_Inventions_StoreCategories": {
+    "id": "StoreCategories_Inventions_StoreCategories",
+    "sectionType": 4,
+    "sectionSubType": "StoreCategories_Inventions",
+    "source": "StoreCategory",
+    "sourceMetadata": "StoreInventions",
+    "displayMetadata": "{\"DisplayTitle\":\"Inventions\",\"icon\":3}"
+  },
+  "StoreCategories_Consumables_StoreCategories": {
+    "id": "StoreCategories_Consumables_StoreCategories",
+    "sectionType": 4,
+    "sectionSubType": "StoreCategories_Consumables",
+    "source": "StoreCategory",
+    "sourceMetadata": "StoreConsumables",
+    "displayMetadata": "{\"DisplayTitle\":\"Consumables\",\"icon\":4}"
+  },
+  "RoomBanner_StoreFeatured": {
+    "id": "RoomBanner_StoreFeatured",
+    "sectionType": 6,
+    "sectionSubType": "RoomBanner",
+    "source": "Store",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Banner\",\"numRows\":1}"
+  },
+  "Inventions_Hot_StoreFeatured": {
+    "id": "Inventions_Hot_StoreFeatured",
+    "sectionType": 2,
+    "sectionSubType": "Inventions_Hot",
+    "source": "Store",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Trending Creations\",\"numRows\":1}"
+  },
+  "Store_HotItems_StoreFeatured": {
+    "id": "Store_HotItems_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_HotItems",
+    "source": "Store",
+    "sourceMetadata": "hotitem",
+    "displayMetadata": "{\"DisplayTitle\":\"Hot Items\",\"numRows\":1}"
+  },
+  "Store_NewItems_StoreFeatured": {
+    "id": "Store_NewItems_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_NewItems",
+    "source": "Store",
+    "sourceMetadata": "newitem",
+    "displayMetadata": "{\"DisplayTitle\":\"New Items\",\"numRows\":1}"
+  },
+  "Inventions_MySubscriptions_StoreFeatured": {
+    "id": "Inventions_MySubscriptions_StoreFeatured",
+    "sectionType": 2,
+    "sectionSubType": "Inventions_MySubscriptions",
+    "source": "Store",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"My Subscriptions\",\"numRows\":1}"
+  },
+  "Skus_RRPlus_StoreFeatured": {
+    "id": "Skus_RRPlus_StoreFeatured",
+    "sectionType": 10,
+    "sectionSubType": "Skus_RRPlus",
+    "source": "Store",
+    "sourceMetadata": "rrplusitem",
+    "displayMetadata": "{\"DisplayTitle\":\"RR+\",\"numRows\":1}"
+  },
+  "Store_FiveStar_StoreFeatured": {
+    "id": "Store_FiveStar_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_FiveStar",
+    "source": "Store",
+    "sourceMetadata": "fivestaritem",
+    "displayMetadata": "{\"DisplayTitle\":\"Five Star\",\"numRows\":1}"
+  },
+  "Store_Skins_StoreFeatured": {
+    "id": "Store_Skins_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_Skins",
+    "source": "Store",
+    "sourceMetadata": "skinsitem",
+    "displayMetadata": "{\"DisplayTitle\":\"Skins\",\"numRows\":1}"
+  },
+  "Store_HairDye_StoreFeatured": {
+    "id": "Store_HairDye_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_HairDye",
+    "source": "Store",
+    "sourceMetadata": "hairdyeitem",
+    "displayMetadata": "{\"DisplayTitle\":\"Hair Dye\",\"numRows\":1}"
+  },
+  "Store_HatsItems_StoreClothing": {
+    "id": "Store_HatsItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_HatsItems",
+    "source": "Store",
+    "sourceMetadata": "headwearitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Headwear\",\"numRows\":1}"
+  },
+  "Store_TorsoItems_StoreClothing": {
+    "id": "Store_TorsoItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_TorsoItems",
+    "source": "Store",
+    "sourceMetadata": "topsitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Tops\",\"numRows\":1}"
+  },
+  "Store_AccessoriesItems_StoreClothing": {
+    "id": "Store_AccessoriesItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_AccessoriesItems",
+    "source": "Store",
+    "sourceMetadata": "accessoriesitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Accessories\",\"numRows\":1}"
+  },
+  "Store_GlovesItems_StoreClothing": {
+    "id": "Store_GlovesItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_GlovesItems",
+    "source": "Store",
+    "sourceMetadata": "handsitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Hands\",\"numRows\":1}"
+  },
+  "Store_HairItems_StoreClothing": {
+    "id": "Store_HairItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_HairItems",
+    "source": "Store",
+    "sourceMetadata": "hairitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Hairstyles\",\"numRows\":1}"
+  },
+  "Store_Consumables_StoreConsumables": {
+    "id": "Store_Consumables_StoreConsumables",
+    "sectionType": 4,
+    "sectionSubType": "Store_Consumables",
+    "source": "Store",
+    "sourceMetadata": "ConsumablesItems",
+    "displayMetadata": "{\"DisplayTitle\":\"Consumables\",\"numRows\":2}"
+  },
+  "Store_TopsItems_StoreAppearance": {
+    "id": "Store_TopsItems_StoreAppearance",
+    "sectionType": 4,
+    "sectionSubType": "Store_TopsItems",
+    "source": "Store",
+    "sourceMetadata": "topsitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Tops\",\"numRows\":1}"
+  },
+  "Store_BottomsItems_StoreAppearance": {
+    "id": "Store_BottomsItems_StoreAppearance",
+    "sectionType": 4,
+    "sectionSubType": "Store_BottomsItems",
+    "source": "Store",
+    "sourceMetadata": "bottomsitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Bottoms\",\"numRows\":1}"
+  },
+  "Store_FootwearItems_StoreAppearance": {
+    "id": "Store_FootwearItems_StoreAppearance",
+    "sectionType": 4,
+    "sectionSubType": "Store_FootwearItems",
+    "source": "Store",
+    "sourceMetadata": "footwearitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Footwear\",\"numRows\":1}"
+  },
+  "Store_HeadwearItems_StoreAccessories": {
+    "id": "Store_HeadwearItems_StoreAccessories",
+    "sectionType": 4,
+    "sectionSubType": "Store_HeadwearItems",
+    "source": "Store",
+    "sourceMetadata": "headwearitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Headwear\",\"numRows\":1}"
+  },
+  "Store_ShoulderItems_StoreAccessories": {
+    "id": "Store_ShoulderItems_StoreAccessories",
+    "sectionType": 4,
+    "sectionSubType": "Store_ShoulderItems",
+    "source": "Store",
+    "sourceMetadata": "shoulderitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Shoulders & Back\",\"numRows\":1}"
+  },
+  "Store_WaistItems_StoreAccessories": {
+    "id": "Store_WaistItems_StoreAccessories",
+    "sectionType": 4,
+    "sectionSubType": "Store_WaistItems",
+    "source": "Store",
+    "sourceMetadata": "waistitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Waist\",\"numRows\":1}"
+  },
+  "Store_GlovesItems_StoreAccessories": {
+    "id": "Store_GlovesItems_StoreAccessories",
+    "sectionType": 4,
+    "sectionSubType": "Store_GlovesItems",
+    "source": "Store",
+    "sourceMetadata": "handsitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Hands\",\"numRows\":1}"
+  },
+  "Store_HairItems_StoreStyling": {
+    "id": "Store_HairItems_StoreStyling",
+    "sectionType": 4,
+    "sectionSubType": "Store_HairItems",
+    "source": "Store",
+    "sourceMetadata": "hairitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Hairstyles\",\"numRows\":1}"
+  },
+  "Store_FacialHairItems_StoreStyling": {
+    "id": "Store_FacialHairItems_StoreStyling",
+    "sectionType": 4,
+    "sectionSubType": "Store_FacialHairItems",
+    "source": "Store",
+    "sourceMetadata": "facialhairitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Facial Hair\",\"numRows\":1}"
+  },
+  "Store_HairDye_StoreStyling": {
+    "id": "Store_HairDye_StoreStyling",
+    "sectionType": 4,
+    "sectionSubType": "Store_HairDye",
+    "source": "Store",
+    "sourceMetadata": "hairdyeitem",
+    "displayMetadata": "{\"DisplayTitle\":\"Hair Dye\",\"numRows\":1}"
+  },
+  "Store_Skins_StoreStyling": {
+    "id": "Store_Skins_StoreStyling",
+    "sectionType": 4,
+    "sectionSubType": "Store_Skins",
+    "source": "Store",
+    "sourceMetadata": "skinsitem",
+    "displayMetadata": "{\"DisplayTitle\":\"Equipment Skins\",\"numRows\":1}"
+  },
+  "Inventions_Hot_StoreInventions": {
+    "id": "Inventions_Hot_StoreInventions",
+    "sectionType": 2,
+    "sectionSubType": "Inventions_Hot",
+    "source": "Store",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Trending Creations\",\"numRows\":1}"
+  },
+  "Store_NewItems_StoreInventions": {
+    "id": "Store_NewItems_StoreInventions",
+    "sectionType": 4,
+    "sectionSubType": "Store_NewItems",
+    "source": "Store",
+    "sourceMetadata": "newitem",
+    "displayMetadata": "{\"DisplayTitle\":\"New Creations\",\"numRows\":1}"
+  },
+  "Store_FeaturedCustom_StoreInventions": {
+    "id": "Store_FeaturedCustom_StoreInventions",
+    "sectionType": 4,
+    "sectionSubType": "Store_FeaturedCustom",
+    "source": "Store",
+    "sourceMetadata": "itemsforyou",
+    "displayMetadata": "{\"DisplayTitle\":\"Recommended For You\",\"numRows\":1}"
+  }
+}

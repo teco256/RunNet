@@ -1,0 +1,361 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare playersettings",
+    "description": "The player key/value settings bag for recflare, a private-server reimplementation of\nthe Rec Room backend. The client reads these on load and writes them back as the\nplayer toggles options; they are stored in a per-player KV map, seeded with the\nreference defaults on a player’s first read.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://playersettings.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An `access_token` from the auth worker’s `POST /connect/token`."
+      }
+    }
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Service"
+        ],
+        "summary": "Health check",
+        "description": "Liveness probe for the playersettings worker. No auth.",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "playersettings"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/playersettings": {
+      "get": {
+        "operationId": "getPlayersettings",
+        "tags": [
+          "Player Settings"
+        ],
+        "summary": "The player’s settings",
+        "description": "The authenticated player’s settings as `{ PlayerId, Key, Value }` entries, read from their KV map. A player with nothing stored is seeded with the reference defaults (Recroom.OOBE, TUTORIAL_COMPLETE_MASK, FIRST_TIME_IN_FLAGS), which are persisted on that first read.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The player’s settings (defaults on first read)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "PlayerId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The authenticated player the setting belongs to",
+                        "example": 12345
+                      },
+                      "Key": {
+                        "type": "string"
+                      },
+                      "Value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "PlayerId",
+                      "Key",
+                      "Value"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putPlayersettings",
+        "tags": [
+          "Player Settings"
+        ],
+        "summary": "Write the player’s settings",
+        "description": "Upserts the posted setting(s) into the caller’s KV map. The write MERGES: a single key PUT (`key=PlayerSessionCount&value=1`, which is what the client sends) leaves the player’s other settings alone. A JSON body is also accepted, as one object or an array, in either `key`/`value` or `Key`/`Value` casing; entries with an empty key are dropped. An unparseable or empty body is a no-op 200, not a 400, and so is a PUT whose values are already stored — nothing is written to KV. Keys under `Growth.YIR.` (the client’s Year-In-Review telemetry) and `MakerPenSessionCount`, which change on every post and nothing reads, are dropped rather than stored. Empty body on success.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The setting(s) to write",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The setting name; an empty key is ignored"
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "The setting value, as a string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "value"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The setting name; an empty key is ignored"
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "The setting value, as a string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "value"
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "Key": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      },
+                      "Value": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "Key": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            }
+                          ]
+                        },
+                        "Value": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            }
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Applied, or nothing parseable to apply (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePlayersettings",
+        "tags": [
+          "Player Settings"
+        ],
+        "summary": "Delete a player setting",
+        "description": "Removes the named setting(s) from the caller’s KV map. The client sends a bare form-urlencoded `key=PlayerShoppingBagId` (no `value`); a JSON body — a string, a `{ key }` object, or an array of either — and a `?key=` query param are also read. Deleting a key that isn’t stored, or sending nothing to delete, is a no-op 200, not a 404. Empty body on success.  Note that emptying the map entirely puts the player back to a first read: the next `GET` re-seeds the defaults.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The setting(s) to remove",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The setting name to remove; an empty key is ignored"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "The setting name to remove; an empty key is ignored"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "Key": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "Key": {
+                              "type": "string"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Removed, or nothing to remove (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    }
+  }
+}

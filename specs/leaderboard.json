@@ -1,0 +1,563 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare leaderboard",
+    "description": "Leaderboards for recflare, a private-server reimplementation of the Rec Room\nbackend — the boards a room keeps for the stats it tracks.\n\nOne board per (room, stat channel): `CheckAndSetStat` stores the caller’s value on\none, and the reads rank them — highest first unless `SortAscending`, ties broken on\nthe lower player id, ranks 0-based (the client adds one before it draws, so `Rank` 0\nis shown as \"#1\"). `FilterType` 1 reads a board as the viewer and\ntheir friends only (the `api` worker’s `relationship` table), ranked among\nthemselves.\n\nThe two board reads answer `{ \"Rows\": [ { PlayerId, Score, Rank } ] }`, an empty\nlist being a complete answer meaning \"this leaderboard has no scores\" (the `Rows`\nkey is always present — a bare `{}` trips the client’s parser); `GetPlayerRank`\nanswers a player with no row a rank of 99999, the sentinel for unranked, with a\nscore of 0; and `CheckAndSetStat` answers the bare number `0`.\n\nA board is named two ways: up to 2025 by `RoomId` + `StatChannel`; from 20260323\nby `PrimaryKey` + `SecondaryKey` + `LeaderboardType` (0 Room, 1 Event), told apart\nby which keys are present. A null 2026 key names no board and reads empty.\n`CheckAndSetStat` takes `RoomId` + `StatChannel` from every build.\n\nOnly `CheckAndSetStat` needs a token — the stat belongs to whoever is calling.\nUnreadable bodies are answered (empty board / unranked), never rejected.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://leaderboard.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Service"
+        ],
+        "summary": "Health check",
+        "description": "Liveness probe for the leaderboard worker. Answers `text/plain`, not JSON, unlike the other workers’ health checks. No auth.",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leaderboard/GetNearbyScores": {
+      "post": {
+        "operationId": "postLeaderboardGetNearbyScores",
+        "tags": [
+          "Leaderboard"
+        ],
+        "summary": "The scores around a player",
+        "description": "What the client shows when it opens a leaderboard ON someone rather than at the top: the rows `WindowSize` (at most 10, the default) either side of `PlayerId`’s rank on the board `RoomId` + `StatChannel` names, or the top of the board when the player isn’t on it. `FilterType` 1 (Friends) restricts the board to `PlayerId` and their friends, ranked among themselves.  An empty `Rows` is a complete answer meaning \"this leaderboard has no scores\", which the client renders as a blank board rather than failing. The key is always present; a bare `{}` trips its parser. An unreadable body is answered with an empty board.",
+        "requestBody": {
+          "description": "The player and the board to centre on",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "PlayerId": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The player reading the board, or whose rank is asked for",
+                    "example": 12345
+                  },
+                  "StatChannel": {
+                    "description": "≤2025: which of the room’s tracked stats to rank on",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  },
+                  "RoomId": {
+                    "description": "≤2025: the room whose board is being read",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  },
+                  "PrimaryKey": {
+                    "description": "2026: the room id (`LeaderboardType` 0) or event id (1); null names no board",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "SecondaryKey": {
+                    "description": "2026: which of the room’s tracked stats to rank on; null names no board",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "LeaderboardType": {
+                    "description": "2026: 0 Room, 1 Event (always empty: no event stats are stored)",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  },
+                  "FilterType": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Who the board counts: 0 Global, 1 Friends",
+                    "example": 12345
+                  },
+                  "SortAscending": {
+                    "type": "boolean",
+                    "description": "false ranks highest-first, the usual leaderboard"
+                  },
+                  "WindowSize": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "How many rows either side of the player to return; default and maximum 10",
+                    "example": 12345
+                  }
+                },
+                "required": [
+                  "PlayerId",
+                  "FilterType",
+                  "SortAscending",
+                  "WindowSize"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rows around the player",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "Rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "PlayerId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Echoed from the request — whose rank this is",
+                            "example": 12345
+                          },
+                          "Score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The player’s value on the board; 0 when they have no row there",
+                            "example": 12345
+                          },
+                          "Rank": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0-based position on the board — the client adds one to draw it, so 0 is “#1”; 99999 when the player isn’t on it",
+                            "example": 12345
+                          }
+                        },
+                        "required": [
+                          "PlayerId",
+                          "Score",
+                          "Rank"
+                        ]
+                      },
+                      "description": "The board’s rows, in rank order. Empty when the board has no scores."
+                    }
+                  },
+                  "required": [
+                    "Rows"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leaderboard/GetRanks": {
+      "post": {
+        "operationId": "postLeaderboardGetRanks",
+        "tags": [
+          "Leaderboard"
+        ],
+        "summary": "A page of the board",
+        "description": "What the client shows when it opens a leaderboard at the TOP rather than on a player. The body names the slice (`RankStart`/`RankEnd`, both inclusive), the board (`RoomId` plus `StatChannel`), the viewer (`PlayerId`) and the ordering (`FilterType`, `SortAscending`).  Answers the rows ranked `RankStart`..`RankEnd` on the board `RoomId` + `StatChannel` names (0-based, so 0..9 is the first ten), highest value first unless `SortAscending`. An empty `Rows` means \"this leaderboard has no scores\"; the key is always present. `FilterType` 1 (Friends) restricts the board to `PlayerId` and their friends, ranked among themselves.",
+        "requestBody": {
+          "description": "The slice and board the client is asking for",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "PlayerId": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The player reading the board, or whose rank is asked for",
+                    "example": 12345
+                  },
+                  "StatChannel": {
+                    "description": "≤2025: which of the room’s tracked stats to rank on",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  },
+                  "RoomId": {
+                    "description": "≤2025: the room whose board is being read",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  },
+                  "PrimaryKey": {
+                    "description": "2026: the room id (`LeaderboardType` 0) or event id (1); null names no board",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "SecondaryKey": {
+                    "description": "2026: which of the room’s tracked stats to rank on; null names no board",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "LeaderboardType": {
+                    "description": "2026: 0 Room, 1 Event (always empty: no event stats are stored)",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  },
+                  "FilterType": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Who the board counts: 0 Global, 1 Friends",
+                    "example": 12345
+                  },
+                  "SortAscending": {
+                    "type": "boolean",
+                    "description": "false ranks highest-first, the usual leaderboard"
+                  },
+                  "RankStart": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "First rank of the slice, 0-based and inclusive",
+                    "example": 12345
+                  },
+                  "RankEnd": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Last rank of the slice, inclusive — 0–9 is the first ten",
+                    "example": 12345
+                  }
+                },
+                "required": [
+                  "PlayerId",
+                  "FilterType",
+                  "SortAscending",
+                  "RankStart",
+                  "RankEnd"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The requested slice of the board",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "Rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "PlayerId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Echoed from the request — whose rank this is",
+                            "example": 12345
+                          },
+                          "Score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The player’s value on the board; 0 when they have no row there",
+                            "example": 12345
+                          },
+                          "Rank": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0-based position on the board — the client adds one to draw it, so 0 is “#1”; 99999 when the player isn’t on it",
+                            "example": 12345
+                          }
+                        },
+                        "required": [
+                          "PlayerId",
+                          "Score",
+                          "Rank"
+                        ]
+                      },
+                      "description": "The board’s rows, in rank order. Empty when the board has no scores."
+                    }
+                  },
+                  "required": [
+                    "Rows"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leaderboard/GetPlayerRank": {
+      "post": {
+        "operationId": "postLeaderboardGetPlayerRank",
+        "tags": [
+          "Leaderboard"
+        ],
+        "summary": "One player’s rank",
+        "description": "What the client asks when it needs a single player’s standing rather than a page of the board — the body names the player and the board (`RoomId` + `StatChannel` + `FilterType`: Global 0, Friends 1).  `Score` is the player’s value on the board `RoomId` + `StatChannel` names and `Rank` their 0-based position on it — the client adds one before it draws, so `Rank` 0 is shown as \"#1\". A player with no row there answers `Rank` 99999, a sentinel meaning unranked (0 being a real rank, first place, the sentinel has to be a big number), and `Score` 0.  `FilterType` 1 (Friends) ranks the player among their friends only.  `PlayerId` is echoed from the request — the response carries no board selectors, so the client matches the answer to its own question. An unreadable body is answered rather than rejected, with a `PlayerId` of 0.",
+        "requestBody": {
+          "description": "The player and the board being asked about",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "PlayerId": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The player reading the board, or whose rank is asked for",
+                    "example": 12345
+                  },
+                  "StatChannel": {
+                    "description": "≤2025: which of the room’s tracked stats to rank on",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  },
+                  "RoomId": {
+                    "description": "≤2025: the room whose board is being read",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  },
+                  "PrimaryKey": {
+                    "description": "2026: the room id (`LeaderboardType` 0) or event id (1); null names no board",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "SecondaryKey": {
+                    "description": "2026: which of the room’s tracked stats to rank on; null names no board",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "LeaderboardType": {
+                    "description": "2026: 0 Room, 1 Event (always empty: no event stats are stored)",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  },
+                  "FilterType": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Who the board counts: 0 Global, 1 Friends",
+                    "example": 12345
+                  },
+                  "SortAscending": {
+                    "type": "boolean",
+                    "description": "false ranks highest-first, the usual leaderboard"
+                  }
+                },
+                "required": [
+                  "PlayerId",
+                  "FilterType",
+                  "SortAscending"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The player’s standing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "PlayerId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Echoed from the request — whose rank this is",
+                      "example": 12345
+                    },
+                    "Score": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The player’s value on the board; 0 when they have no row there",
+                      "example": 12345
+                    },
+                    "Rank": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "0-based position on the board — the client adds one to draw it, so 0 is “#1”; 99999 when the player isn’t on it",
+                      "example": 12345
+                    }
+                  },
+                  "required": [
+                    "PlayerId",
+                    "Score",
+                    "Rank"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leaderboard/CheckAndSetStat": {
+      "post": {
+        "operationId": "postLeaderboardCheckAndSetStat",
+        "tags": [
+          "Leaderboard"
+        ],
+        "summary": "Write a player’s stat",
+        "description": "A compare-and-set on one of a room’s tracked stats: `StatValue` is what the client wants stored, `CurrentStatValue` what it believes is stored now (null when it believes nothing is). No `PlayerId` — the stat belongs to the caller.  Stores `StatValue` as the caller’s value on the board `RoomId` + `StatChannel` names (the caller is the Bearer token; 401 without one). With a numeric `CurrentStatValue` the row is written only if it still holds that value; with null it is written regardless.  The response is the BARE number `0`, not an envelope and not a `{ value }` wrapper — what the live service answers, and what the client’s parser expects — whether or not the compare passed.",
+        "requestBody": {
+          "description": "The stat, the room and the value to store",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "StatChannel": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Which of the room’s tracked stats is being written",
+                    "example": 12345
+                  },
+                  "RoomId": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The room the stat belongs to",
+                    "example": 12345
+                  },
+                  "StatValue": {
+                    "type": "number",
+                    "description": "The value to store"
+                  },
+                  "CurrentStatValue": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What the client believes is stored now; null when it believes nothing is"
+                  }
+                },
+                "required": [
+                  "StatChannel",
+                  "RoomId",
+                  "StatValue",
+                  "CurrentStatValue"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Always the bare number 0",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "number",
+                  "const": 0,
+                  "description": "Always the bare number 0 — the result code the live service returns"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid bearer token"
+          }
+        }
+      }
+    }
+  },
+  "components": {}
+}

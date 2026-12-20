@@ -1,0 +1,26 @@
+[
+    {
+        "id": "Store_TopsItems_StoreAppearance",
+        "sectionType": 4,
+        "sectionSubType": "Store_TopsItems",
+        "source": "Store",
+        "sourceMetadata": "topsitems",
+        "displayMetadata": "{\"DisplayTitle\":\"Tops\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_BottomsItems_StoreAppearance",
+        "sectionType": 4,
+        "sectionSubType": "Store_BottomsItems",
+        "source": "Store",
+        "sourceMetadata": "bottomsitems",
+        "displayMetadata": "{\"DisplayTitle\":\"Bottoms\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_FootwearItems_StoreAppearance",
+        "sectionType": 4,
+        "sectionSubType": "Store_FootwearItems",
+        "source": "Store",
+        "sourceMetadata": "footwearitems",
+        "displayMetadata": "{\"DisplayTitle\":\"Footwear\",\"numRows\":1}"
+    }
+]

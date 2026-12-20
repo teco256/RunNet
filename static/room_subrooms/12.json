@@ -1,0 +1,19 @@
+{
+  "SubRoomId": 12,
+  "RoomId": 10,
+  "CreatorAccountId": null,
+  "UnitySceneId": "ff4c6427-7079-4f59-b22a-69b089420827",
+  "Name": "Quarry",
+  "LastModeratedSaveModerationState": 0,
+  "IsSandbox": false,
+  "MaxPlayers": 8,
+  "Accessibility": 1,
+  "ShouldAutoStageSaves": true,
+  "StagedSubRoomDataSaveId": null,
+  "CurrentSave": null,
+  "DataBlob": "",
+  "RoomDataBlob": "",
+  "DataSavedAt": "",
+  "PersistenceVersion": 0,
+  "InventionUsage": ""
+}

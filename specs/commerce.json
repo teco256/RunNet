@@ -1,0 +1,374 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare commerce",
+    "description": "The store surface for recflare, a private-server reimplementation of the Rec Room\nbackend: the SKU catalog the client shows and the purchase calls it makes around it.\n\nNo money moves here. There is no store integration and no purchase storage, so the\ncatalog is a bundled static asset, the campaign and reminder feeds are empty, and a\npurchase initiation answers with a placeholder transaction id.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://commerce.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Service"
+        ],
+        "summary": "Health check",
+        "description": "Liveness probe for the commerce worker. No auth.",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "commerce"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchase/v1/hasspentmoney": {
+      "get": {
+        "operationId": "getPurchaseV1Hasspentmoney",
+        "tags": [
+          "Purchase"
+        ],
+        "summary": "Whether the player has ever spent money",
+        "description": "Always `false` — nobody buys anything on this server. A 404 here makes the client treat the call as an error, so the answer is the bare boolean rather than nothing.",
+        "responses": {
+          "200": {
+            "description": "Always false (no purchases)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchaseRestriction/isplayerrestricted": {
+      "get": {
+        "operationId": "getPurchaseRestrictionIsplayerrestricted",
+        "tags": [
+          "Purchase"
+        ],
+        "summary": "Player purchase restriction status",
+        "description": "No external payment restrictions are configured. The 2026 client expects a bare boolean.",
+        "responses": {
+          "200": {
+            "description": "No purchase restriction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchase/v1/initiatepurchase": {
+      "post": {
+        "operationId": "postPurchaseV1Initiatepurchase",
+        "tags": [
+          "Purchase"
+        ],
+        "summary": "Begin a purchase",
+        "description": "Hands the client the transaction handle it carries through the rest of the store flow. Nothing is charged and no transaction is recorded, so the id is a fixed placeholder and the posted body is accepted and ignored — an absent or unparseable body is a 200, not a 400.",
+        "requestBody": {
+          "description": "The purchase the player confirmed",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "description": "The client’s purchase-initiation payload; accepted and ignored"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The (placeholder) transaction id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transactionId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Placeholder — no transaction is recorded",
+                      "example": 12345
+                    }
+                  },
+                  "required": [
+                    "transactionId"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/v1/all": {
+      "get": {
+        "operationId": "getApiCatalogV1All",
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "The purchasable SKU catalog",
+        "description": "The token packs, bundles and special offers the store shows, served from the bundled static catalog. The client’s `onlyAvailableSkus` is accepted and ignored: the bundled catalog already contains only available SKUs.",
+        "parameters": [
+          {
+            "name": "onlyAvailableSkus",
+            "in": "query",
+            "required": false,
+            "description": "Accepted and ignored — the catalog is already filtered",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every available SKU",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "skuId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "Often an empty string for token packs"
+                      },
+                      "imageName": {
+                        "type": "string",
+                        "description": "The store tile image; the img worker serves it by name"
+                      },
+                      "price": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Store price in cents, e.g. 99 = $0.99",
+                        "example": 12345
+                      },
+                      "oculusSkuId": {
+                        "type": "string"
+                      },
+                      "appleProductId": {
+                        "type": "string"
+                      },
+                      "googlePlaySkuId": {
+                        "type": "string"
+                      },
+                      "picoSkuId": {
+                        "type": "string"
+                      },
+                      "xboxProductId": {
+                        "type": "string"
+                      },
+                      "xboxStoreId": {
+                        "type": "string"
+                      },
+                      "psnProductLabel": {
+                        "type": "string"
+                      },
+                      "psnEntitlementLabel": {
+                        "type": "string"
+                      },
+                      "nintendoSkuId": {
+                        "type": "string"
+                      },
+                      "isSingleUse": {
+                        "type": "boolean"
+                      },
+                      "shouldAppearInTokenStore": {
+                        "type": "boolean"
+                      },
+                      "dataSchemaVersion": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "data": {
+                        "type": "object",
+                        "properties": {
+                          "giftDropIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            }
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "subscriptionPurchase": {
+                            "description": "Present only on the subscription SKU; its shape is not reversed yet"
+                          }
+                        },
+                        "required": [
+                          "giftDropIds",
+                          "message"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "skuId",
+                      "name",
+                      "description",
+                      "imageName",
+                      "price",
+                      "oculusSkuId",
+                      "appleProductId",
+                      "googlePlaySkuId",
+                      "isSingleUse",
+                      "shouldAppearInTokenStore",
+                      "dataSchemaVersion",
+                      "data"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchase/v1/cleanuppending": {
+      "get": {
+        "operationId": "getPurchaseV1Cleanuppending",
+        "tags": [
+          "Purchase"
+        ],
+        "summary": "Reconcile pending purchases (no-op)",
+        "description": "Always `[]` — no purchase is ever recorded, so nothing can be left pending. A 404 here makes the client treat the call as an error, so the empty list is served instead. Accepts GET or POST.",
+        "responses": {
+          "200": {
+            "description": "Always empty (nothing pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postPurchaseV1Cleanuppending",
+        "tags": [
+          "Purchase"
+        ],
+        "summary": "Reconcile pending purchases (no-op)",
+        "description": "Always `[]` — no purchase is ever recorded, so nothing can be left pending. A 404 here makes the client treat the call as an error, so the empty list is served instead. Accepts GET or POST.",
+        "responses": {
+          "200": {
+            "description": "Always empty (nothing pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchasecampaign/allcurrent/v2": {
+      "get": {
+        "operationId": "getPurchasecampaignAllcurrentV2",
+        "tags": [
+          "Purchase"
+        ],
+        "summary": "Current purchase campaigns",
+        "description": "Limited-time offers and promos. Always `[]` — none exist, and an empty list is the client’s “no active campaigns” state.",
+        "responses": {
+          "200": {
+            "description": "Always empty (no active campaigns)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reminder/currentTokenBundles/v2": {
+      "get": {
+        "operationId": "getReminderCurrentTokenBundlesV2",
+        "tags": [
+          "Purchase"
+        ],
+        "summary": "Token-bundle purchase reminders",
+        "description": "The “buy more tokens” nudges. Always `[]` — there are none to show, and an empty list is the client’s “no reminders” state.",
+        "responses": {
+          "200": {
+            "description": "Always empty (no reminders)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {}
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "Store_HatsItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_HatsItems",
+    "source": "Store",
+    "sourceMetadata": "headwearitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Headwear\",\"numRows\":1}"
+  },
+  {
+    "id": "Store_TorsoItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_TorsoItems",
+    "source": "Store",
+    "sourceMetadata": "topsitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Tops\",\"numRows\":1}"
+  },
+  {
+    "id": "Store_AccessoriesItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_AccessoriesItems",
+    "source": "Store",
+    "sourceMetadata": "accessoriesitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Accessories\",\"numRows\":1}"
+  },
+  {
+    "id": "Store_GlovesItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_GlovesItems",
+    "source": "Store",
+    "sourceMetadata": "handsitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Hands\",\"numRows\":1}"
+  },
+  {
+    "id": "Store_HairItems_StoreClothing",
+    "sectionType": 4,
+    "sectionSubType": "Store_HairItems",
+    "source": "Store",
+    "sourceMetadata": "hairitems",
+    "displayMetadata": "{\"DisplayTitle\":\"Hairstyles\",\"numRows\":1}"
+  }
+]

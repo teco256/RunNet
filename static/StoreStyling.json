@@ -1,0 +1,34 @@
+[
+    {
+        "id": "Store_HairItems_StoreStyling",
+        "sectionType": 4,
+        "sectionSubType": "Store_HairItems",
+        "source": "Store",
+        "sourceMetadata": "hairitems",
+        "displayMetadata": "{\"DisplayTitle\":\"Hairstyles\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_FacialHairItems_StoreStyling",
+        "sectionType": 4,
+        "sectionSubType": "Store_FacialHairItems",
+        "source": "Store",
+        "sourceMetadata": "facialhairitems",
+        "displayMetadata": "{\"DisplayTitle\":\"Facial Hair\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_HairDye_StoreStyling",
+        "sectionType": 4,
+        "sectionSubType": "Store_HairDye",
+        "source": "Store",
+        "sourceMetadata": "hairdyeitem",
+        "displayMetadata": "{\"DisplayTitle\":\"Hair Dye\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_Skins_StoreStyling",
+        "sectionType": 4,
+        "sectionSubType": "Store_Skins",
+        "source": "Store",
+        "sourceMetadata": "skinsitem",
+        "displayMetadata": "{\"DisplayTitle\":\"Equipment Skins\",\"numRows\":1}"
+    }
+]

@@ -1,0 +1,19 @@
+{
+  "SubRoomId": 54,
+  "RoomId": 42,
+  "CreatorAccountId": null,
+  "UnitySceneId": "882e9b96-7115-4b03-86f6-c0c9d8e22e00",
+  "Name": "Home",
+  "LastModeratedSaveModerationState": 0,
+  "IsSandbox": true,
+  "MaxPlayers": 20,
+  "Accessibility": 2,
+  "ShouldAutoStageSaves": true,
+  "StagedSubRoomDataSaveId": null,
+  "CurrentSave": null,
+  "DataBlob": "",
+  "RoomDataBlob": "",
+  "DataSavedAt": "",
+  "PersistenceVersion": 0,
+  "InventionUsage": ""
+}

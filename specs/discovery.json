@@ -1,0 +1,248 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare discovery",
+    "description": "Discovery page layouts for recflare, a private-server reimplementation of the Rec\nRoom backend. The client asks this service which sections each of its discovery\npages shows — Watch home, the play menu and its tabs, the community board, the store\npages — and draws them in the order given.\n\nEach layout is a file in `static/`, published as a Workers static asset and served\nverbatim by filename, so the set of page sources is whatever is published rather\nthan anything the code enumerates. Nothing is editable at runtime and every client\ngets the same answer, so the routes are unauthenticated.\n\nSections can also be fetched by id rather than by page: `/sections/bulk` filters\n`static/sections.json`, the catalogue those layouts draw their rows from.\n\nA section names a feed rather than carrying its contents: the client resolves the\nrooms, items and accounts behind each carousel against the `rooms` and `api` workers\nitself.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://discovery.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Service"
+        ],
+        "summary": "Health check",
+        "description": "Liveness probe for the discovery worker. No auth.",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "discovery"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sections/bulk": {
+      "get": {
+        "operationId": "getSectionsBulk",
+        "tags": [
+          "Discovery",
+          "2025"
+        ],
+        "summary": "Look up sections by id",
+        "description": "The sections named by the repeated `?id=` query, drawn from the catalogue in\n`static/sections.json` — the union of the rows the page sources are built from.\n\nThe answer is that file FILTERED, which fixes the edges: rows come back in the\ncatalogue’s order rather than the query’s, an id that matches nothing is left out\ninstead of erroring, and repeating an id still yields it once. A query with no `id`\nat all answers `[]`. Rows are served exactly as stored, so a field this service\ndoesn’t model survives the round trip.\n\nSame section shape as `/sections/pagesource/{type}`: a section NAMES a feed\n(`source`/`sourceMetadata`) that the client resolves itself. Nothing here is\nplayer-specific, so there is no auth.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "A section id to look up, repeated once per section wanted. Ids that match nothing are skipped rather than erroring, and repeating one still yields it once — the answer is the catalogue filtered, so it can only ever be a subset of it. Omitting the parameter entirely answers `[]`.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "example": [
+              "Rooms_New_PlayHighlight_TabsTest_Explore",
+              "RoomCategories_MoodPlaylists_FeelingLucky"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested sections, in catalogue order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Unique id of this section on this page, e.g. `Rooms_RRO_WatchHome`"
+                      },
+                      "sectionType": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "What the section lists: 0 RoomsSection · 1 AccountsSection · 2 InventionsSection · 3 ClubsSection · 4 StoreItemsSection · 5 EventsSection · 6 RoomBanner · 7 Top5Section · 8 CustomAvatarItemsSection · 9 AdsSection · 10 SkusSection · 11 RoomCategorySection · 12 RoomCategoryListSection · 13 DiscoverySection",
+                        "example": 12345
+                      },
+                      "sectionSubType": {
+                        "type": "string",
+                        "description": "The section’s kind, shared across pages, e.g. `Rooms_RRO`"
+                      },
+                      "source": {
+                        "type": "string",
+                        "description": "The feed that fills the section"
+                      },
+                      "sourceMetadata": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Argument to `source` — a carousel slug, a playlist id, … `null` when it takes none"
+                      },
+                      "displayMetadata": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "How the section is drawn (`DisplayTitle`, `numRows`, `backgroundColor`, …), as an embedded JSON *string* the client parses itself — not an object. Its booleans and numbers are quoted in most sections and bare in some; both forms are live in the captures, so the client evidently takes either. `null` where a section is drawn however its type says (several store and play-highlight sections)."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "sectionType",
+                      "sectionSubType",
+                      "source",
+                      "sourceMetadata",
+                      "displayMetadata"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The catalogue file is not published"
+          }
+        }
+      }
+    },
+    "/sections/pagesource/{type}": {
+      "get": {
+        "operationId": "getSectionsPagesourceByType",
+        "tags": [
+          "Discovery",
+          "2025"
+        ],
+        "summary": "Section layout for a page source",
+        "description": "The sections of one discovery page, in the order the client draws them. `{type}` IS\nthe filename — the body is `static/<type>.json` served verbatim — so the page sources\nthat exist are whichever files are published (`WatchHome`, `PlayHighlight`,\n`CommunityBoard`, `PlayMenuTabs`, `PlayCategories`, `StoreCategories`,\n`StoreFeatured`, `StoreClothing`, `StoreConsumables` and `bulk` at the time of\nwriting). The match is exact, case included.\n\nThis replaces the `Discovery.DiscoveryPageContent.*` game configs, which carried the\nsame layouts as embedded JSON strings: with `Discovery.UseNewDiscoveryServerAPI` set\nto `True` the client asks this service instead. The two are not the same shape — the\nconfigs wrapped the list in `{ pageSource, sections }` with PascalCase fields, while\nthis answers the bare ARRAY with camelCase ones.\n\nA section only NAMES a feed (`source`/`sourceMetadata`); its rooms, items and accounts\nare fetched separately by the client. Nothing here is player-specific, so there is no\nauth and every client gets the same layout.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "description": "The page source — `WatchHome`, `PlayHighlight`, `CommunityBoard`, `PlayMenuTabs`, `PlayCategories`, `StoreCategories`, `StoreFeatured`, `StoreClothing`, `StoreConsumables` at the time of writing. It names a file in `static/` (`<type>.json`) and is matched exactly, case included, so the set is whatever is published rather than anything this worker enumerates.  `sections` is a file in `static/` too but is not one of these: it is the id-keyed catalogue `/sections/bulk` filters, not a page anything draws.",
+            "schema": {
+              "type": "string",
+              "example": "WatchHome"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page’s sections",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Unique id of this section on this page, e.g. `Rooms_RRO_WatchHome`"
+                      },
+                      "sectionType": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "What the section lists: 0 RoomsSection · 1 AccountsSection · 2 InventionsSection · 3 ClubsSection · 4 StoreItemsSection · 5 EventsSection · 6 RoomBanner · 7 Top5Section · 8 CustomAvatarItemsSection · 9 AdsSection · 10 SkusSection · 11 RoomCategorySection · 12 RoomCategoryListSection · 13 DiscoverySection",
+                        "example": 12345
+                      },
+                      "sectionSubType": {
+                        "type": "string",
+                        "description": "The section’s kind, shared across pages, e.g. `Rooms_RRO`"
+                      },
+                      "source": {
+                        "type": "string",
+                        "description": "The feed that fills the section"
+                      },
+                      "sourceMetadata": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Argument to `source` — a carousel slug, a playlist id, … `null` when it takes none"
+                      },
+                      "displayMetadata": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "How the section is drawn (`DisplayTitle`, `numRows`, `backgroundColor`, …), as an embedded JSON *string* the client parses itself — not an object. Its booleans and numbers are quoted in most sections and bare in some; both forms are live in the captures, so the client evidently takes either. `null` where a section is drawn however its type says (several store and play-highlight sections)."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "sectionType",
+                      "sectionSubType",
+                      "source",
+                      "sourceMetadata",
+                      "displayMetadata"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "`If-None-Match` matched the file’s etag (no body)"
+          },
+          "404": {
+            "description": "No file is published under that name"
+          }
+        }
+      }
+    }
+  },
+  "components": {}
+}

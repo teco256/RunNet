@@ -1,0 +1,3230 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare chat",
+    "description": "Chat threads and messages for recflare, a private-server reimplementation of the Rec\nRoom backend. A thread is a conversation — a DM pair, a named group, or a system\nthread — and membership is both the authorization gate and the `playerIds` the client\nrenders. Threads, membership and messages are D1-backed; every message also fans out\nover the `notify` hub Durable Object as a ChatMessageReceived frame, so a conversation\nupdates live instead of on the next poll. (The hub frame carries a STRING `Id` — the\nclient dispatches on it and silently drops a numeric one.)",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://chat.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An `access_token` from the auth worker’s `POST /connect/token`."
+      }
+    }
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Service"
+        ],
+        "summary": "Service liveness",
+        "description": "A fixed `{ service, status }` body. No auth — a plain liveness probe.",
+        "responses": {
+          "200": {
+            "description": "Always `{ service: \"chat\", status: \"ok\" }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "chat"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/thread": {
+      "get": {
+        "operationId": "getThread",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "The caller’s thread list",
+        "description": "Every thread the caller is a member of, newest conversation first — each carrying its `latestMessage` and the caller’s own read/snooze/favorite state. `MessageCount` is the page size (of THREADS, despite the name). Membership scopes the query, so a player only ever sees their own threads.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "MessageCount",
+            "in": "query",
+            "required": false,
+            "description": "Page size; defaults to 16, capped at 100. `messageCount` is accepted too. Anything unparseable or out of range falls back rather than 400ing",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller’s threads, newest first (empty when none)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "latestMessage": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "chatMessageId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Server-assigned, unique across all threads",
+                                "example": 12345
+                              },
+                              "chatThreadId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              "senderPlayerId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "-5 is the system sender (join/leave notices)",
+                                "example": 12345
+                              },
+                              "timeSent": {
+                                "type": "string",
+                                "description": "ISO-8601 UTC instant, as .NET serializes DateTime"
+                              },
+                              "contents": {
+                                "type": "string",
+                                "description": "The raw client envelope, e.g. {\"Type\":0,\"Version\":1,\"Data\":\"hi\"}"
+                              },
+                              "moderationState": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "0 None, 1 Flagged, 2 Hidden",
+                                "example": 12345
+                              }
+                            },
+                            "required": [
+                              "chatMessageId",
+                              "chatThreadId",
+                              "senderPlayerId",
+                              "timeSent",
+                              "contents",
+                              "moderationState"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null only for a thread with no messages yet"
+                      },
+                      "chatThreadId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "playerIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "example": 12345
+                        },
+                        "description": "The thread’s members, ordered by id"
+                      },
+                      "lastReadMessageId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "0 when never read — never null (the client deserializes a non-nullable int)",
+                        "example": 12345
+                      },
+                      "chatThreadName": {
+                        "type": "string",
+                        "description": "Empty for DMs and unnamed groups — never null (the client dereferences it)"
+                      },
+                      "chatThreadType": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The ChatThreadType enum, numeric: 0 Player (DMs and groups) · 1 Club · 2 Party",
+                        "example": 12345
+                      },
+                      "snoozedUntil": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "An instant, or null when not snoozed"
+                      },
+                      "isFavorited": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "latestMessage",
+                      "chatThreadId",
+                      "playerIds",
+                      "lastReadMessageId",
+                      "chatThreadName",
+                      "chatThreadType",
+                      "snoozedUntil",
+                      "isFavorited"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postThread",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "Open a thread with a set of players and post the first message",
+        "description": "The client’s create-thread-and-post-first-message call, in one. Resolves to the thread those players already share rather than opening a second one. `messageContents` is the same envelope a message carries and is stored verbatim, unparsed; the client also sends it blank right after `/thread/withmembers`, which opens the thread without posting and reports invalid-arguments. Answers a `{ chatThread, chatResult }` wrapper, not a bare thread. Pushes ChatMessageReceived to every member (including the sender).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The member ids and the first message",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "description": "Repeated: ids=2&ids=155. The caller is added automatically"
+                  },
+                  "messageContents": {
+                    "description": "The client envelope, stored as sent but for the profanity mask over its `Data`. Blank/absent opens the thread without posting a message and reports chatResult 1",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "description": "Repeated: ids=2&ids=155. The caller is added automatically"
+                  },
+                  "messageContents": {
+                    "description": "The client envelope, stored as sent but for the profanity mask over its `Data`. Blank/absent opens the thread without posting a message and reports chatResult 1",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The thread plus the result of the first message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "chatThread": {
+                      "type": "object",
+                      "properties": {
+                        "latestMessage": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "chatMessageId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Server-assigned, unique across all threads",
+                                  "example": 12345
+                                },
+                                "chatThreadId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "senderPlayerId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "-5 is the system sender (join/leave notices)",
+                                  "example": 12345
+                                },
+                                "timeSent": {
+                                  "type": "string",
+                                  "description": "ISO-8601 UTC instant, as .NET serializes DateTime"
+                                },
+                                "contents": {
+                                  "type": "string",
+                                  "description": "The raw client envelope, e.g. {\"Type\":0,\"Version\":1,\"Data\":\"hi\"}"
+                                },
+                                "moderationState": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "0 None, 1 Flagged, 2 Hidden",
+                                  "example": 12345
+                                }
+                              },
+                              "required": [
+                                "chatMessageId",
+                                "chatThreadId",
+                                "senderPlayerId",
+                                "timeSent",
+                                "contents",
+                                "moderationState"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null only for a thread with no messages yet"
+                        },
+                        "chatThreadId": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "example": 12345
+                        },
+                        "playerIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "example": 12345
+                          },
+                          "description": "The thread’s members, ordered by id"
+                        },
+                        "lastReadMessageId": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "0 when never read — never null (the client deserializes a non-nullable int)",
+                          "example": 12345
+                        },
+                        "chatThreadName": {
+                          "type": "string",
+                          "description": "Empty for DMs and unnamed groups — never null (the client dereferences it)"
+                        },
+                        "chatThreadType": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The ChatThreadType enum, numeric: 0 Player (DMs and groups) · 1 Club · 2 Party",
+                          "example": 12345
+                        },
+                        "snoozedUntil": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "An instant, or null when not snoozed"
+                        },
+                        "isFavorited": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "latestMessage",
+                        "chatThreadId",
+                        "playerIds",
+                        "lastReadMessageId",
+                        "chatThreadName",
+                        "chatThreadType",
+                        "snoozedUntil",
+                        "isFavorited"
+                      ]
+                    },
+                    "chatResult": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                      "example": 12345
+                    }
+                  },
+                  "required": [
+                    "chatThread",
+                    "chatResult"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fewer than 2 members (naming only yourself) or more than 50, counting the caller (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/settings/partyinvite": {
+      "get": {
+        "operationId": "getSettingsPartyinvite",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "Party invite settings",
+        "description": "How long a party invite link stays usable, in minutes, as a bare single-key object — no envelope. 60 here, the reference’s value. Nothing on this server stores or expires invite links, so the client is the only thing that acts on it.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invite-link lifetime",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "InviteLinkLifetimeInMinutes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Minutes a party invite link stays valid before it lapses",
+                      "example": 12345
+                    }
+                  },
+                  "required": [
+                    "InviteLinkLifetimeInMinutes"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/party": {
+      "get": {
+        "operationId": "getThreadParty",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "The caller’s current party thread (GetPartyChat)",
+        "description": "The party the caller is currently in: the newest party thread they are a member of, answered from a single query. Failing that, the thread named by their own `LatestPartyChat` player setting — which `POST /thread/party` writes for the player who opened the party and the client writes for a player who joins someone else’s.  That second path JOINS: a caller who is not on any party yet is ADDED to the thread their key names and then served it, which is how a player pulled into someone else’s party enters it — they hold the key but no membership row, and a membership-only read answers them \"no party\". The thread must exist, be a party, and be younger than the 60-minute invite lifetime before anyone is added, so a key naming a DM, a deleted thread or a stale party answers `{}` and writes nothing. The age gate is on JOINING only — a player already on a party is served it however old it is. A join posts a \"Player <@U…> joined\" notice and pushes it to the party, so the people already in it see who arrived.  The BARE thread, unlike the POST on the same path, which wraps the same projection in `{ ChatThread, ChatResult }`. `maxCount` and `mode` are accepted and ignored.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "maxCount",
+            "in": "query",
+            "required": false,
+            "description": "Page size the client sends (1). Accepted and ignored",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "description": "Unknown mode selector the client sends (0). Accepted and ignored",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "2026: a list of party threads; older builds: a thread or {}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ChatThreadId": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "example": 12345
+                        },
+                        "ChatThreadType": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The ChatThreadType enum: 0 Player · 1 Club · 2 Party",
+                          "example": 12345
+                        },
+                        "LastReadMessageId": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "0 for a party that was just opened",
+                          "example": 12345
+                        },
+                        "Messages": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "ChatMessageId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              "ChatThreadId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              "SenderPlayerId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              "TimeSent": {
+                                "type": "string",
+                                "description": "ISO-8601 UTC instant"
+                              },
+                              "Contents": {
+                                "type": "string",
+                                "description": "The escaped envelope — must parse to `{ Type, Version, Data }` with a non-null Data"
+                              },
+                              "ModerationState": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "0 Active · 11 Junior_Pending · 100/101/102 Moderation_* · 255 MarkedForDelete",
+                                "example": 12345
+                              }
+                            },
+                            "required": [
+                              "ChatMessageId",
+                              "ChatThreadId",
+                              "SenderPlayerId",
+                              "TimeSent",
+                              "Contents",
+                              "ModerationState"
+                            ]
+                          },
+                          "description": "Empty for a party just opened — nothing is posted into it"
+                        },
+                        "LatestMessage": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "ChatMessageId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "ChatThreadId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "SenderPlayerId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "TimeSent": {
+                                  "type": "string",
+                                  "description": "ISO-8601 UTC instant"
+                                },
+                                "Contents": {
+                                  "type": "string",
+                                  "description": "The escaped envelope — must parse to `{ Type, Version, Data }` with a non-null Data"
+                                },
+                                "ModerationState": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "0 Active · 11 Junior_Pending · 100/101/102 Moderation_* · 255 MarkedForDelete",
+                                  "example": 12345
+                                }
+                              },
+                              "required": [
+                                "ChatMessageId",
+                                "ChatThreadId",
+                                "SenderPlayerId",
+                                "TimeSent",
+                                "Contents",
+                                "ModerationState"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null while the thread has no messages"
+                        },
+                        "PlayerIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "example": 12345
+                          },
+                          "description": "Just the caller, until players are invited on"
+                        },
+                        "ChatThreadName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "NULL when unnamed — not the empty string"
+                        },
+                        "SnoozedUntil": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "An instant, or null when not snoozed"
+                        },
+                        "IsFavorited": {
+                          "type": "boolean"
+                        },
+                        "ClubId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Always null here — this worker serves no club threads"
+                        }
+                      },
+                      "required": [
+                        "ChatThreadId",
+                        "ChatThreadType",
+                        "LastReadMessageId",
+                        "Messages",
+                        "LatestMessage",
+                        "PlayerIds",
+                        "ChatThreadName",
+                        "SnoozedUntil",
+                        "IsFavorited",
+                        "ClubId"
+                      ]
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ChatThreadId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "example": 12345
+                          },
+                          "ChatThreadType": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The ChatThreadType enum: 0 Player · 1 Club · 2 Party",
+                            "example": 12345
+                          },
+                          "LastReadMessageId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0 for a party that was just opened",
+                            "example": 12345
+                          },
+                          "Messages": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ChatMessageId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "ChatThreadId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "SenderPlayerId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "TimeSent": {
+                                  "type": "string",
+                                  "description": "ISO-8601 UTC instant"
+                                },
+                                "Contents": {
+                                  "type": "string",
+                                  "description": "The escaped envelope — must parse to `{ Type, Version, Data }` with a non-null Data"
+                                },
+                                "ModerationState": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "0 Active · 11 Junior_Pending · 100/101/102 Moderation_* · 255 MarkedForDelete",
+                                  "example": 12345
+                                }
+                              },
+                              "required": [
+                                "ChatMessageId",
+                                "ChatThreadId",
+                                "SenderPlayerId",
+                                "TimeSent",
+                                "Contents",
+                                "ModerationState"
+                              ]
+                            },
+                            "description": "Empty for a party just opened — nothing is posted into it"
+                          },
+                          "LatestMessage": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "ChatMessageId": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "example": 12345
+                                  },
+                                  "ChatThreadId": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "example": 12345
+                                  },
+                                  "SenderPlayerId": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "example": 12345
+                                  },
+                                  "TimeSent": {
+                                    "type": "string",
+                                    "description": "ISO-8601 UTC instant"
+                                  },
+                                  "Contents": {
+                                    "type": "string",
+                                    "description": "The escaped envelope — must parse to `{ Type, Version, Data }` with a non-null Data"
+                                  },
+                                  "ModerationState": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "0 Active · 11 Junior_Pending · 100/101/102 Moderation_* · 255 MarkedForDelete",
+                                    "example": 12345
+                                  }
+                                },
+                                "required": [
+                                  "ChatMessageId",
+                                  "ChatThreadId",
+                                  "SenderPlayerId",
+                                  "TimeSent",
+                                  "Contents",
+                                  "ModerationState"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null while the thread has no messages"
+                          },
+                          "PlayerIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "description": "Just the caller, until players are invited on"
+                          },
+                          "ChatThreadName": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "NULL when unnamed — not the empty string"
+                          },
+                          "SnoozedUntil": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "An instant, or null when not snoozed"
+                          },
+                          "IsFavorited": {
+                            "type": "boolean"
+                          },
+                          "ClubId": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Always null here — this worker serves no club threads"
+                          }
+                        },
+                        "required": [
+                          "ChatThreadId",
+                          "ChatThreadType",
+                          "LastReadMessageId",
+                          "Messages",
+                          "LatestMessage",
+                          "PlayerIds",
+                          "ChatThreadName",
+                          "SnoozedUntil",
+                          "IsFavorited",
+                          "ClubId"
+                        ]
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postThreadParty",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "Open a party thread for the caller (CreatePartyChat)",
+        "description": "The client’s CreatePartyChat. Opens a thread of type 2 (Party) whose only member is the caller — the client fills it by inviting players on afterwards. No query params and no body. Always a new party, never a fetch-or-create: a party is a session rather than a standing conversation, so an old one would hand the invitees its history. The only create that accepts a roster of just the caller, and the only one that opens with no messages at all — no “started a chat” notice, matching the observed `Messages: []`. Records the new thread as the caller’s `LatestPartyChat` player setting, which is where `GET /thread/party` looks for it. Answers the bare PascalCase `{ ChatThread, ChatResult }` wrapper, whose thread is a projection of its own — not the camelCase shape the other thread routes serve.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new party thread, empty, with ChatResult 0",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ChatThread": {
+                      "type": "object",
+                      "properties": {
+                        "ChatThreadId": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "example": 12345
+                        },
+                        "ChatThreadType": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The ChatThreadType enum: 0 Player · 1 Club · 2 Party",
+                          "example": 12345
+                        },
+                        "LastReadMessageId": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "0 for a party that was just opened",
+                          "example": 12345
+                        },
+                        "Messages": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "ChatMessageId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              "ChatThreadId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              "SenderPlayerId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              "TimeSent": {
+                                "type": "string",
+                                "description": "ISO-8601 UTC instant"
+                              },
+                              "Contents": {
+                                "type": "string",
+                                "description": "The escaped envelope — must parse to `{ Type, Version, Data }` with a non-null Data"
+                              },
+                              "ModerationState": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "0 Active · 11 Junior_Pending · 100/101/102 Moderation_* · 255 MarkedForDelete",
+                                "example": 12345
+                              }
+                            },
+                            "required": [
+                              "ChatMessageId",
+                              "ChatThreadId",
+                              "SenderPlayerId",
+                              "TimeSent",
+                              "Contents",
+                              "ModerationState"
+                            ]
+                          },
+                          "description": "Empty for a party just opened — nothing is posted into it"
+                        },
+                        "LatestMessage": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "ChatMessageId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "ChatThreadId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "SenderPlayerId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "example": 12345
+                                },
+                                "TimeSent": {
+                                  "type": "string",
+                                  "description": "ISO-8601 UTC instant"
+                                },
+                                "Contents": {
+                                  "type": "string",
+                                  "description": "The escaped envelope — must parse to `{ Type, Version, Data }` with a non-null Data"
+                                },
+                                "ModerationState": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "0 Active · 11 Junior_Pending · 100/101/102 Moderation_* · 255 MarkedForDelete",
+                                  "example": 12345
+                                }
+                              },
+                              "required": [
+                                "ChatMessageId",
+                                "ChatThreadId",
+                                "SenderPlayerId",
+                                "TimeSent",
+                                "Contents",
+                                "ModerationState"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null while the thread has no messages"
+                        },
+                        "PlayerIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "example": 12345
+                          },
+                          "description": "Just the caller, until players are invited on"
+                        },
+                        "ChatThreadName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "NULL when unnamed — not the empty string"
+                        },
+                        "SnoozedUntil": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "An instant, or null when not snoozed"
+                        },
+                        "IsFavorited": {
+                          "type": "boolean"
+                        },
+                        "ClubId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Always null here — this worker serves no club threads"
+                        }
+                      },
+                      "required": [
+                        "ChatThreadId",
+                        "ChatThreadType",
+                        "LastReadMessageId",
+                        "Messages",
+                        "LatestMessage",
+                        "PlayerIds",
+                        "ChatThreadName",
+                        "SnoozedUntil",
+                        "IsFavorited",
+                        "ClubId"
+                      ]
+                    },
+                    "ChatResult": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                      "example": 12345
+                    }
+                  },
+                  "required": [
+                    "ChatThread",
+                    "ChatResult"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/chatPrivacySetting": {
+      "get": {
+        "operationId": "getThreadChatPrivacySetting",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "The caller’s chat privacy settings",
+        "description": "Who may direct-message the caller and who may add them to a group chat, as the `ChatPrivacy` enum by NUMBER (0 Friends · 1 Favorites · 2 NoOne) — note the PUT takes the same enum by NAME. Read from the caller’s `playersettings` map; a player who has never set them reads `Friends` for both, as does one whose stored value won’t parse. Stored but not enforced: the DM check allows every message. `playerId` is the caller, read from the token.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller’s stored settings (Friends/Friends by default)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "playerId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The caller — read from the token, not from the query",
+                      "example": 12345
+                    },
+                    "directMessagePrivacySetting": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Who may DM the caller: 0 Friends · 1 Favorites · 2 NoOne",
+                      "example": 12345
+                    },
+                    "groupChatPrivacySetting": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Who may add the caller to a group chat: 0 Friends · 1 Favorites · 2 NoOne",
+                      "example": 12345
+                    }
+                  },
+                  "required": [
+                    "playerId",
+                    "directMessagePrivacySetting",
+                    "groupChatPrivacySetting"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putThreadChatPrivacySetting",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "Set the caller’s chat privacy settings",
+        "description": "Stores the posted setting(s) in the caller’s `playersettings` map and answers the resulting settings — the same body `GET /thread/chatPrivacySetting` serves, with the enum by NUMBER. The body names the enum by NAME (`directMessagePrivacySetting=Favorites`); the ordinal is accepted too. The client sends one field per call, so an absent field leaves that setting as it was, and the write merges into the settings map so the player’s other settings are untouched. A body with nothing readable in it is a no-op 200 answering the stored settings, not a 400. Stored, not enforced: nothing checks these when a message is sent.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The setting(s) to store",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "directMessagePrivacySetting": {
+                    "description": "Who may DM the caller: `Friends` · `Favorites` · `NoOne` (or 0 · 1 · 2)",
+                    "type": "string"
+                  },
+                  "groupChatPrivacySetting": {
+                    "description": "Who may add the caller to a group chat: `Friends` · `Favorites` · `NoOne` (or 0 · 1 · 2)",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "directMessagePrivacySetting": {
+                    "description": "Who may DM the caller: `Friends` · `Favorites` · `NoOne` (or 0 · 1 · 2)",
+                    "type": "string"
+                  },
+                  "groupChatPrivacySetting": {
+                    "description": "Who may add the caller to a group chat: `Friends` · `Favorites` · `NoOne` (or 0 · 1 · 2)",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The caller’s settings as they now stand",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "playerId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The caller — read from the token, not from the query",
+                      "example": 12345
+                    },
+                    "directMessagePrivacySetting": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Who may DM the caller: 0 Friends · 1 Favorites · 2 NoOne",
+                      "example": 12345
+                    },
+                    "groupChatPrivacySetting": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Who may add the caller to a group chat: 0 Friends · 1 Favorites · 2 NoOne",
+                      "example": 12345
+                    }
+                  },
+                  "required": [
+                    "playerId",
+                    "directMessagePrivacySetting",
+                    "groupChatPrivacySetting"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/checkCanSendDirectMessageWithPrivacySetting": {
+      "get": {
+        "operationId": "getThreadCheckCanSendDirectMessageWithPrivacySetting",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "May the caller DM this player?",
+        "description": "Whether the caller may open a direct message with `receivingPlayerId`, as a bare ChatResult integer — 0 (Success) means allowed; a real refusal would be 15 (the caller’s own privacy setting) or 16 (the other player’s). Always 0 here: the settings `/thread/chatPrivacySetting` stores are not enforced, since Friends and Favorites both need a friends list this server doesn’t keep. `receivingPlayerId` is accepted and ignored; the answer is the same for every player, and the client asks again for the next one.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "receivingPlayerId",
+            "in": "query",
+            "required": false,
+            "description": "The player the caller wants to message. Accepted and ignored.",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Always 0 (Success) — the DM is allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/withmembers": {
+      "post": {
+        "operationId": "postThreadWithmembers",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "Fetch or open the thread with exactly these members",
+        "description": "The client’s GetChatBetweenPlayers. Fetch-or-create: the thread whose membership is exactly `ids` plus the caller, opened only if they don’t already share one (returning a fresh empty thread each call would bury the real conversation). Answers the thread with a `messages` array — what `messageCount` sizes — rather than the list’s single `latestMessage`, so the client can open straight into the conversation. The array is always present, empty for a brand-new thread.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The member ids and the page size",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "description": "Repeated: ids=2&ids=155. The caller is added automatically"
+                  },
+                  "messageCount": {
+                    "description": "Page size for `messages`; defaults to 50, capped at 100",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "description": "Repeated: ids=2&ids=155. The caller is added automatically"
+                  },
+                  "messageCount": {
+                    "description": "Page size for `messages`; defaults to 50, capped at 100",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The thread with a page of its messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "chatThreadId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "playerIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "description": "The thread’s members, ordered by id"
+                    },
+                    "lastReadMessageId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "0 when never read — never null (the client deserializes a non-nullable int)",
+                      "example": 12345
+                    },
+                    "chatThreadName": {
+                      "type": "string",
+                      "description": "Empty for DMs and unnamed groups — never null (the client dereferences it)"
+                    },
+                    "chatThreadType": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The ChatThreadType enum, numeric: 0 Player (DMs and groups) · 1 Club · 2 Party",
+                      "example": 12345
+                    },
+                    "snoozedUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "An instant, or null when not snoozed"
+                    },
+                    "isFavorited": {
+                      "type": "boolean"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "chatMessageId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Server-assigned, unique across all threads",
+                            "example": 12345
+                          },
+                          "chatThreadId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "example": 12345
+                          },
+                          "senderPlayerId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "-5 is the system sender (join/leave notices)",
+                            "example": 12345
+                          },
+                          "timeSent": {
+                            "type": "string",
+                            "description": "ISO-8601 UTC instant, as .NET serializes DateTime"
+                          },
+                          "contents": {
+                            "type": "string",
+                            "description": "The raw client envelope, e.g. {\"Type\":0,\"Version\":1,\"Data\":\"hi\"}"
+                          },
+                          "moderationState": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0 None, 1 Flagged, 2 Hidden",
+                            "example": 12345
+                          }
+                        },
+                        "required": [
+                          "chatMessageId",
+                          "chatThreadId",
+                          "senderPlayerId",
+                          "timeSent",
+                          "contents",
+                          "moderationState"
+                        ]
+                      },
+                      "description": "Newest first; empty for a thread with nothing in it"
+                    }
+                  },
+                  "required": [
+                    "chatThreadId",
+                    "playerIds",
+                    "lastReadMessageId",
+                    "chatThreadName",
+                    "chatThreadType",
+                    "snoozedUntil",
+                    "isFavorited",
+                    "messages"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fewer than 2 members (naming only yourself) or more than 50, counting the caller (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/{id}": {
+      "get": {
+        "operationId": "getThreadById",
+        "tags": [
+          "Threads"
+        ],
+        "summary": "One thread with its recent messages",
+        "description": "What the client opens a conversation with (`/thread/13?messageCount=50`). An OBJECT — the same shape `/thread/withmembers` answers: the client parses this one as a thread and rejects a bare array (\"expected '{', actual '['\"). Only `/thread/{id}/message` serves an array. 404s only for a thread the caller isn’t in, not for one that’s simply empty — a thread just opened with someone has no messages yet and still has to open.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "MessageCount",
+            "in": "query",
+            "required": false,
+            "description": "Page size; defaults to 50, capped at 100. `messageCount` is accepted too. Anything unparseable or out of range falls back rather than 400ing",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The thread with a page of its messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "chatThreadId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "playerIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "description": "The thread’s members, ordered by id"
+                    },
+                    "lastReadMessageId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "0 when never read — never null (the client deserializes a non-nullable int)",
+                      "example": 12345
+                    },
+                    "chatThreadName": {
+                      "type": "string",
+                      "description": "Empty for DMs and unnamed groups — never null (the client dereferences it)"
+                    },
+                    "chatThreadType": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The ChatThreadType enum, numeric: 0 Player (DMs and groups) · 1 Club · 2 Party",
+                      "example": 12345
+                    },
+                    "snoozedUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "An instant, or null when not snoozed"
+                    },
+                    "isFavorited": {
+                      "type": "boolean"
+                    },
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "chatMessageId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Server-assigned, unique across all threads",
+                            "example": 12345
+                          },
+                          "chatThreadId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "example": 12345
+                          },
+                          "senderPlayerId": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "-5 is the system sender (join/leave notices)",
+                            "example": 12345
+                          },
+                          "timeSent": {
+                            "type": "string",
+                            "description": "ISO-8601 UTC instant, as .NET serializes DateTime"
+                          },
+                          "contents": {
+                            "type": "string",
+                            "description": "The raw client envelope, e.g. {\"Type\":0,\"Version\":1,\"Data\":\"hi\"}"
+                          },
+                          "moderationState": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0 None, 1 Flagged, 2 Hidden",
+                            "example": 12345
+                          }
+                        },
+                        "required": [
+                          "chatMessageId",
+                          "chatThreadId",
+                          "senderPlayerId",
+                          "timeSent",
+                          "contents",
+                          "moderationState"
+                        ]
+                      },
+                      "description": "Newest first; empty for a thread with nothing in it"
+                    }
+                  },
+                  "required": [
+                    "chatThreadId",
+                    "playerIds",
+                    "lastReadMessageId",
+                    "chatThreadName",
+                    "chatThreadType",
+                    "snoozedUntil",
+                    "isFavorited",
+                    "messages"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "404": {
+            "description": "Not a member of the thread (or no such thread) — the two are indistinguishable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postThreadById",
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Send a message to an existing thread (`/thread/{id}`)",
+        "description": "Every message after the one that opened the conversation. Answers FOUR keys in two spellings: `ChatMessage`/`ChatResult`, which is what the client’s own send handler reads — it dereferences `ChatMessage` as soon as `ChatResult` is 0, so a success without one throws inside the client — plus `chatResult`/`chatThread`, the WHOLE thread with its messages, which the conversation re-renders from. The two result keys are one value serialized twice. `ChatMessage.Contents` is the stored envelope verbatim, and it MUST parse to `{ Type, Version, Data }` with a non-null `Data`: the client parses it into `MessageJson` in a post-deserialize hook that only logs on failure, then dereferences the null. The envelope’s `Data` goes through the same profanity filter `api`’s `POST /api/sanitize/v1` runs, masked one `*` per character; every other field is stored as sent. Blank or missing `messageContents` stores nothing and reports invalid-arguments (1), still with the thread attached, rather than an error status. Sending is reading: the sender’s own `lastReadMessageId` comes back already at the message just posted. Pushes ChatMessageReceived to every member, the sender included — the client doesn’t fold the HTTP response into its local cache, so without a self-targeted push its own outgoing message doesn’t appear until the thread is refetched. Note the hub frame’s `Id` is a STRING: the client dispatches on it and silently drops a numeric one.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The message envelope",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "messageContents": {
+                    "type": "string",
+                    "description": "The client envelope (Type/Version/Data). Stored as sent except for `Data`, which comes back with any profanity masked one `*` per character. Blank or missing stores nothing and reports chatResult 1, still with the thread attached"
+                  },
+                  "messageCount": {
+                    "description": "Page size for the returned thread’s `messages`",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  }
+                },
+                "required": [
+                  "messageContents"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "messageContents": {
+                    "type": "string",
+                    "description": "The client envelope (Type/Version/Data). Stored as sent except for `Data`, which comes back with any profanity masked one `*` per character. Blank or missing stores nothing and reports chatResult 1, still with the thread attached"
+                  },
+                  "messageCount": {
+                    "description": "Page size for the returned thread’s `messages`",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  }
+                },
+                "required": [
+                  "messageContents"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ChatResult plus the whole thread with its messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ChatMessage": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ChatMessageId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "ChatThreadId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "SenderPlayerId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "TimeSent": {
+                              "type": "string",
+                              "description": "ISO-8601 UTC instant"
+                            },
+                            "Contents": {
+                              "type": "string",
+                              "description": "The escaped envelope — must parse to `{ Type, Version, Data }` with a non-null Data"
+                            },
+                            "ModerationState": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "0 Active · 11 Junior_Pending · 100/101/102 Moderation_* · 255 MarkedForDelete",
+                              "example": 12345
+                            }
+                          },
+                          "required": [
+                            "ChatMessageId",
+                            "ChatThreadId",
+                            "SenderPlayerId",
+                            "TimeSent",
+                            "Contents",
+                            "ModerationState"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The message just posted; null only when nothing was posted (ChatResult ≠ 0)"
+                    },
+                    "ChatResult": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                      "example": 12345
+                    },
+                    "chatResult": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The same value as `ChatResult` — see above",
+                      "example": 12345
+                    },
+                    "chatThread": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "chatThreadId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "playerIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              "description": "The thread’s members, ordered by id"
+                            },
+                            "lastReadMessageId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "0 when never read — never null (the client deserializes a non-nullable int)",
+                              "example": 12345
+                            },
+                            "chatThreadName": {
+                              "type": "string",
+                              "description": "Empty for DMs and unnamed groups — never null (the client dereferences it)"
+                            },
+                            "chatThreadType": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The ChatThreadType enum, numeric: 0 Player (DMs and groups) · 1 Club · 2 Party",
+                              "example": 12345
+                            },
+                            "snoozedUntil": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "An instant, or null when not snoozed"
+                            },
+                            "isFavorited": {
+                              "type": "boolean"
+                            },
+                            "messages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "chatMessageId": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "Server-assigned, unique across all threads",
+                                    "example": 12345
+                                  },
+                                  "chatThreadId": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "example": 12345
+                                  },
+                                  "senderPlayerId": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "-5 is the system sender (join/leave notices)",
+                                    "example": 12345
+                                  },
+                                  "timeSent": {
+                                    "type": "string",
+                                    "description": "ISO-8601 UTC instant, as .NET serializes DateTime"
+                                  },
+                                  "contents": {
+                                    "type": "string",
+                                    "description": "The raw client envelope, e.g. {\"Type\":0,\"Version\":1,\"Data\":\"hi\"}"
+                                  },
+                                  "moderationState": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "0 None, 1 Flagged, 2 Hidden",
+                                    "example": 12345
+                                  }
+                                },
+                                "required": [
+                                  "chatMessageId",
+                                  "chatThreadId",
+                                  "senderPlayerId",
+                                  "timeSent",
+                                  "contents",
+                                  "moderationState"
+                                ]
+                              },
+                              "description": "Newest first; empty for a thread with nothing in it"
+                            }
+                          },
+                          "required": [
+                            "chatThreadId",
+                            "playerIds",
+                            "lastReadMessageId",
+                            "chatThreadName",
+                            "chatThreadType",
+                            "snoozedUntil",
+                            "isFavorited",
+                            "messages"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ChatMessage",
+                    "ChatResult",
+                    "chatResult",
+                    "chatThread"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "404": {
+            "description": "Not a member of the thread (or no such thread) — the two are indistinguishable"
+          }
+        }
+      }
+    },
+    "/thread/{id}/message": {
+      "post": {
+        "operationId": "postThreadByIdMessage",
+        "tags": [
+          "Messages"
+        ],
+        "summary": "Send a message to an existing thread (`/thread/{id}/message`)",
+        "description": "Every message after the one that opened the conversation. Answers FOUR keys in two spellings: `ChatMessage`/`ChatResult`, which is what the client’s own send handler reads — it dereferences `ChatMessage` as soon as `ChatResult` is 0, so a success without one throws inside the client — plus `chatResult`/`chatThread`, the WHOLE thread with its messages, which the conversation re-renders from. The two result keys are one value serialized twice. `ChatMessage.Contents` is the stored envelope verbatim, and it MUST parse to `{ Type, Version, Data }` with a non-null `Data`: the client parses it into `MessageJson` in a post-deserialize hook that only logs on failure, then dereferences the null. The envelope’s `Data` goes through the same profanity filter `api`’s `POST /api/sanitize/v1` runs, masked one `*` per character; every other field is stored as sent. Blank or missing `messageContents` stores nothing and reports invalid-arguments (1), still with the thread attached, rather than an error status. Sending is reading: the sender’s own `lastReadMessageId` comes back already at the message just posted. Pushes ChatMessageReceived to every member, the sender included — the client doesn’t fold the HTTP response into its local cache, so without a self-targeted push its own outgoing message doesn’t appear until the thread is refetched. Note the hub frame’s `Id` is a STRING: the client dispatches on it and silently drops a numeric one.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The message envelope",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "messageContents": {
+                    "type": "string",
+                    "description": "The client envelope (Type/Version/Data). Stored as sent except for `Data`, which comes back with any profanity masked one `*` per character. Blank or missing stores nothing and reports chatResult 1, still with the thread attached"
+                  },
+                  "messageCount": {
+                    "description": "Page size for the returned thread’s `messages`",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  }
+                },
+                "required": [
+                  "messageContents"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "messageContents": {
+                    "type": "string",
+                    "description": "The client envelope (Type/Version/Data). Stored as sent except for `Data`, which comes back with any profanity masked one `*` per character. Blank or missing stores nothing and reports chatResult 1, still with the thread attached"
+                  },
+                  "messageCount": {
+                    "description": "Page size for the returned thread’s `messages`",
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "example": 12345
+                  }
+                },
+                "required": [
+                  "messageContents"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ChatResult plus the whole thread with its messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ChatMessage": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ChatMessageId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "ChatThreadId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "SenderPlayerId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "TimeSent": {
+                              "type": "string",
+                              "description": "ISO-8601 UTC instant"
+                            },
+                            "Contents": {
+                              "type": "string",
+                              "description": "The escaped envelope — must parse to `{ Type, Version, Data }` with a non-null Data"
+                            },
+                            "ModerationState": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "0 Active · 11 Junior_Pending · 100/101/102 Moderation_* · 255 MarkedForDelete",
+                              "example": 12345
+                            }
+                          },
+                          "required": [
+                            "ChatMessageId",
+                            "ChatThreadId",
+                            "SenderPlayerId",
+                            "TimeSent",
+                            "Contents",
+                            "ModerationState"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The message just posted; null only when nothing was posted (ChatResult ≠ 0)"
+                    },
+                    "ChatResult": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                      "example": 12345
+                    },
+                    "chatResult": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The same value as `ChatResult` — see above",
+                      "example": 12345
+                    },
+                    "chatThread": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "chatThreadId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "playerIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "example": 12345
+                              },
+                              "description": "The thread’s members, ordered by id"
+                            },
+                            "lastReadMessageId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "0 when never read — never null (the client deserializes a non-nullable int)",
+                              "example": 12345
+                            },
+                            "chatThreadName": {
+                              "type": "string",
+                              "description": "Empty for DMs and unnamed groups — never null (the client dereferences it)"
+                            },
+                            "chatThreadType": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The ChatThreadType enum, numeric: 0 Player (DMs and groups) · 1 Club · 2 Party",
+                              "example": 12345
+                            },
+                            "snoozedUntil": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "An instant, or null when not snoozed"
+                            },
+                            "isFavorited": {
+                              "type": "boolean"
+                            },
+                            "messages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "chatMessageId": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "Server-assigned, unique across all threads",
+                                    "example": 12345
+                                  },
+                                  "chatThreadId": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "example": 12345
+                                  },
+                                  "senderPlayerId": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "-5 is the system sender (join/leave notices)",
+                                    "example": 12345
+                                  },
+                                  "timeSent": {
+                                    "type": "string",
+                                    "description": "ISO-8601 UTC instant, as .NET serializes DateTime"
+                                  },
+                                  "contents": {
+                                    "type": "string",
+                                    "description": "The raw client envelope, e.g. {\"Type\":0,\"Version\":1,\"Data\":\"hi\"}"
+                                  },
+                                  "moderationState": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "0 None, 1 Flagged, 2 Hidden",
+                                    "example": 12345
+                                  }
+                                },
+                                "required": [
+                                  "chatMessageId",
+                                  "chatThreadId",
+                                  "senderPlayerId",
+                                  "timeSent",
+                                  "contents",
+                                  "moderationState"
+                                ]
+                              },
+                              "description": "Newest first; empty for a thread with nothing in it"
+                            }
+                          },
+                          "required": [
+                            "chatThreadId",
+                            "playerIds",
+                            "lastReadMessageId",
+                            "chatThreadName",
+                            "chatThreadType",
+                            "snoozedUntil",
+                            "isFavorited",
+                            "messages"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ChatMessage",
+                    "ChatResult",
+                    "chatResult",
+                    "chatThread"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "404": {
+            "description": "Not a member of the thread (or no such thread) — the two are indistinguishable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "getThreadByIdMessage",
+        "tags": [
+          "Messages"
+        ],
+        "summary": "A page of one thread’s messages",
+        "description": "Newest first — a bare ARRAY, unlike `/thread/{id}`, which serves the thread object. `MessageCount` is the page size. 404 rather than 403 for a thread the caller isn’t in: whether a thread exists is itself private, so a non-member gets the same answer as for a thread that’s gone. An empty thread is still a 200 with `[]`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "MessageCount",
+            "in": "query",
+            "required": false,
+            "description": "Page size; defaults to 16, capped at 100. `messageCount` is accepted too. Anything unparseable or out of range falls back rather than 400ing",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page of messages, newest first (empty when none)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "chatMessageId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Server-assigned, unique across all threads",
+                        "example": 12345
+                      },
+                      "chatThreadId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "senderPlayerId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "-5 is the system sender (join/leave notices)",
+                        "example": 12345
+                      },
+                      "timeSent": {
+                        "type": "string",
+                        "description": "ISO-8601 UTC instant, as .NET serializes DateTime"
+                      },
+                      "contents": {
+                        "type": "string",
+                        "description": "The raw client envelope, e.g. {\"Type\":0,\"Version\":1,\"Data\":\"hi\"}"
+                      },
+                      "moderationState": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "0 None, 1 Flagged, 2 Hidden",
+                        "example": 12345
+                      }
+                    },
+                    "required": [
+                      "chatMessageId",
+                      "chatThreadId",
+                      "senderPlayerId",
+                      "timeSent",
+                      "contents",
+                      "moderationState"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "404": {
+            "description": "Not a member of the thread (or no such thread) — the two are indistinguishable"
+          }
+        }
+      }
+    },
+    "/thread/{id}/rename": {
+      "post": {
+        "operationId": "postThreadByIdRename",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Rename a thread",
+        "description": "Any member may rename — there is no owner — and an empty name clears it back to unnamed, which renders as the member list. The name is truncated to 128 characters rather than rejected. Answers a bare ChatResult: 3 when the caller isn’t on the thread, 0 on success.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new name",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Truncated to 128 chars, not rejected. Empty clears it back to unnamed"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Truncated to 128 chars, not rejected. Empty clears it back to unnamed"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ChatResult (0 on success, 3 when the caller isn’t on the thread)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putThreadByIdRename",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Rename a thread",
+        "description": "Any member may rename — there is no owner — and an empty name clears it back to unnamed, which renders as the member list. The name is truncated to 128 characters rather than rejected. Answers a bare ChatResult: 3 when the caller isn’t on the thread, 0 on success.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The new name",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Truncated to 128 chars, not rejected. Empty clears it back to unnamed"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Truncated to 128 chars, not rejected. Empty clears it back to unnamed"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ChatResult (0 on success, 3 when the caller isn’t on the thread)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/{id}/leave": {
+      "post": {
+        "operationId": "postThreadByIdLeave",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Leave a thread",
+        "description": "The thread and its history survive — only the caller’s membership goes, so they stop seeing it and the remaining members keep the conversation. A \"Player <@U…> left\" system notice is posted first so the others see why the roster changed; the leaver is still a member at that moment and gets the push too, which is what tells their client the thread is gone.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ChatResult (0 on success, 3 when the caller isn’t on the thread)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteThreadByIdLeave",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Leave a thread",
+        "description": "The thread and its history survive — only the caller’s membership goes, so they stop seeing it and the remaining members keep the conversation. A \"Player <@U…> left\" system notice is posted first so the others see why the roster changed; the leaver is still a member at that moment and gets the push too, which is what tells their client the thread is gone.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ChatResult (0 on success, 3 when the caller isn’t on the thread)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/{id}/snooze": {
+      "post": {
+        "operationId": "postThreadByIdSnooze",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Snooze or unsnooze a thread",
+        "description": "Per-member, for the caller alone — it never affects what anyone else sees. The client sends a boolean while the field it reads back (`snoozedUntil`) is a time, so `True` is stored as a far-future instant (9999-12-31T23:59:59Z) meaning \"muted indefinitely\" and `False` clears it.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The snooze flag",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "snooze": {
+                    "type": "string",
+                    "description": "`True`/`False` as the client spells it (`1`/`yes` also count as true)"
+                  }
+                },
+                "required": [
+                  "snooze"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "snooze": {
+                    "type": "string",
+                    "description": "`True`/`False` as the client spells it (`1`/`yes` also count as true)"
+                  }
+                },
+                "required": [
+                  "snooze"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ChatResult (0 on success, 3 when the caller isn’t on the thread)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putThreadByIdSnooze",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Snooze or unsnooze a thread",
+        "description": "Per-member, for the caller alone — it never affects what anyone else sees. The client sends a boolean while the field it reads back (`snoozedUntil`) is a time, so `True` is stored as a far-future instant (9999-12-31T23:59:59Z) meaning \"muted indefinitely\" and `False` clears it.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The snooze flag",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "snooze": {
+                    "type": "string",
+                    "description": "`True`/`False` as the client spells it (`1`/`yes` also count as true)"
+                  }
+                },
+                "required": [
+                  "snooze"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "snooze": {
+                    "type": "string",
+                    "description": "`True`/`False` as the client spells it (`1`/`yes` also count as true)"
+                  }
+                },
+                "required": [
+                  "snooze"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ChatResult (0 on success, 3 when the caller isn’t on the thread)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/{id}/favorite": {
+      "put": {
+        "operationId": "putThreadByIdFavorite",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Favorite or unfavorite a thread",
+        "description": "Like snoozing, a per-member flag that pins the thread in the caller’s own inbox and leaves everyone else’s untouched. Answers the client’s `FavoriteChatResponse`, a bare `{ ChatResult, IsFavorited }` object — not the bare ChatResult integer the other thread actions answer.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The favorite flag",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "favorite": {
+                    "type": "string",
+                    "description": "`True`/`False` as the client spells it (`1`/`yes` also count as true)"
+                  }
+                },
+                "required": [
+                  "favorite"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "favorite": {
+                    "type": "string",
+                    "description": "`True`/`False` as the client spells it (`1`/`yes` also count as true)"
+                  }
+                },
+                "required": [
+                  "favorite"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ChatResult 0 and the new flag on success; ChatResult 3 when the caller isn’t on the thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ChatResult": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                      "example": 12345
+                    },
+                    "IsFavorited": {
+                      "type": "boolean",
+                      "description": "The caller’s favorite flag after the call (false when they aren’t on the thread)"
+                    }
+                  },
+                  "required": [
+                    "ChatResult",
+                    "IsFavorited"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postThreadByIdFavorite",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Favorite or unfavorite a thread",
+        "description": "Like snoozing, a per-member flag that pins the thread in the caller’s own inbox and leaves everyone else’s untouched. Answers the client’s `FavoriteChatResponse`, a bare `{ ChatResult, IsFavorited }` object — not the bare ChatResult integer the other thread actions answer.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The favorite flag",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "favorite": {
+                    "type": "string",
+                    "description": "`True`/`False` as the client spells it (`1`/`yes` also count as true)"
+                  }
+                },
+                "required": [
+                  "favorite"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "favorite": {
+                    "type": "string",
+                    "description": "`True`/`False` as the client spells it (`1`/`yes` also count as true)"
+                  }
+                },
+                "required": [
+                  "favorite"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ChatResult 0 and the new flag on success; ChatResult 3 when the caller isn’t on the thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ChatResult": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                      "example": 12345
+                    },
+                    "IsFavorited": {
+                      "type": "boolean",
+                      "description": "The caller’s favorite flag after the call (false when they aren’t on the thread)"
+                    }
+                  },
+                  "required": [
+                    "ChatResult",
+                    "IsFavorited"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/{id}/member/{playerId}": {
+      "post": {
+        "operationId": "postThreadByIdMemberByPlayerId",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Add a player to a thread",
+        "description": "Gated on the caller already being in it — you can only pull someone into a conversation you’re part of. Answers a bare ChatResult rather than an HTTP status, as the reference does: 3 when the caller isn’t a member (which doubles as \"no such thread\", keeping a thread’s existence private), 4 when the target is already on it, 0 on success. Idempotent — re-adding an existing member changes nothing. On success a \"Player <@U…> joined\" system notice is posted and pushed to the whole thread: the existing members because the roster changed, the new one because that push is what puts the conversation on their screen.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "playerId",
+            "in": "path",
+            "required": true,
+            "description": "The account id to add (digits only)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "0 success · 3 caller not a member · 4 target already on the thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/thread/{id}/read": {
+      "put": {
+        "operationId": "putThreadByIdRead",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Mark a whole thread read",
+        "description": "Moves the caller’s read pointer to the thread’s latest message. The pointer only moves forward and never past the thread’s real latest message, so an id the client made up can’t strand the thread as permanently read. 404s for a thread the caller isn’t on.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Always 0 (success)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "404": {
+            "description": "Not a member of the thread (or no such thread) — the two are indistinguishable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postThreadByIdRead",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Mark a whole thread read",
+        "description": "Moves the caller’s read pointer to the thread’s latest message. The pointer only moves forward and never past the thread’s real latest message, so an id the client made up can’t strand the thread as permanently read. 404s for a thread the caller isn’t on.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Always 0 (success)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "404": {
+            "description": "Not a member of the thread (or no such thread) — the two are indistinguishable"
+          }
+        }
+      }
+    },
+    "/thread/{id}/message/{messageId}/read": {
+      "put": {
+        "operationId": "putThreadByIdMessageByMessageIdRead",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Mark read up to a specific message",
+        "description": "What the client sends when the view sits on a message rather than the bottom. Same forward-only, clamped pointer as the whole-thread form. 404s for a thread the caller isn’t on.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "description": "The message to read up to (digits only)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Always 0 (success)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "404": {
+            "description": "Not a member of the thread (or no such thread) — the two are indistinguishable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postThreadByIdMessageByMessageIdRead",
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Mark read up to a specific message",
+        "description": "What the client sends when the view sits on a message rather than the bottom. Same forward-only, clamped pointer as the whole-thread form. 404s for a thread the caller isn’t on.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Chat thread id (digits only — a non-numeric path matches no route)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "description": "The message to read up to (digits only)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Always 0 (success)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ChatResult, numeric: 0 Success · 1 InvalidArguments · 2 ThreadNotFound · 3 MembershipNotFound · 4 PlayerAlreadyOnThread · 5 CannotMessagePlayer · 6 InvalidCharacters · 7 RecentlyLeftThread · 8 ThreadTooLarge · 9 InsufficientPermission · 10 TooManyAffiliationThreads · 11 UnderModeration · 12 MessageNotFound · 13 InvalidThreadJoinType · 14 PlayerBanned · 15 CannotMessagePlayerDueToLocalPrivacySetting · 16 CannotMessagePlayerDueToRemotePrivacySetting · 17 SuccessWithPartialPlayersAddedToThreadDueToPrivacySetting · 18 CannotAddPlayersToThreadDueToPrivacySetting · 19 CannotConvertDirectMessageChatToGroupChatDueToPrivacySetting",
+                  "example": 12345
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "404": {
+            "description": "Not a member of the thread (or no such thread) — the two are indistinguishable"
+          }
+        }
+      }
+    }
+  }
+}

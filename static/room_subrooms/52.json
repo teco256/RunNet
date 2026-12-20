@@ -1,0 +1,19 @@
+{
+  "SubRoomId": 52,
+  "RoomId": 41,
+  "CreatorAccountId": null,
+  "UnitySceneId": "b7281665-a715-4051-826b-8e08e69c6172",
+  "Name": "StuntRunner",
+  "LastModeratedSaveModerationState": 0,
+  "IsSandbox": false,
+  "MaxPlayers": 12,
+  "Accessibility": 1,
+  "ShouldAutoStageSaves": true,
+  "StagedSubRoomDataSaveId": null,
+  "CurrentSave": null,
+  "DataBlob": "",
+  "RoomDataBlob": "",
+  "DataSavedAt": "",
+  "PersistenceVersion": 0,
+  "InventionUsage": ""
+}

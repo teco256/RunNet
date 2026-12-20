@@ -1,0 +1,749 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare cdn",
+    "description": "Binary asset delivery for recflare, a private-server reimplementation of the Rec\nRoom backend. Streams the blobs the client downloads while playing — anti-cheat\nsignatures, saved room scenes, invention data, generic client uploads and custom\navatar item assetbundles — out of\nthe shared `recflare-cdn` R2 bucket, plus the JSON config files the client reads\nfrom `/config/`.\n\nEverything is keyed by prefix (`sigs/`, `room/`, `invention/`, `data/`, `avatar/`) and\nserved as\n`application/octet-stream`; the worker never interprets what it hands back. Reads\nare unauthenticated — a caller needs the exact key, which only comes from an\nauthenticated call to another worker. `/unityasset/{filename}` is a Studio room\nbundle: the filename is the R2 key, streamed once `unity_asset` records it.\n`HEAD` on that path is 200 when a bundle is stored under the name.\n\nThis worker only READS. Uploads go through the `storage` worker, which writes the\nsame bucket, and images are served by `img` rather than from here.\n\nEvery asset route supports conditional GETs (`If-None-Match` → 304) and single\nbyte ranges (`Range` → 206). The ranges matter: large-file downloaders fetch in\nchunks, and answering 200 where a 206 is expected corrupts the reassembled file —\nwhich surfaces as an anti-cheat “Signatures don’t match” failure, not a download\nerror. So a `bytes=` request is never answered with a whole-object 200: the 206\nalways carries a `Content-Range` stating which bytes the body holds, even where\nthat turns out to be all of them.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://cdn.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Service"
+        ],
+        "summary": "Service liveness",
+        "description": "A fixed `{ service, status }` body. No auth — a plain liveness probe.",
+        "responses": {
+          "200": {
+            "description": "Always `{ service: \"cdn\", status: \"ok\" }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "cdn"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/config/LoadingScreenTipData": {
+      "get": {
+        "operationId": "getConfigLoadingScreenTipData",
+        "tags": [
+          "Config"
+        ],
+        "summary": "Loading-screen tips",
+        "description": "The tips the client cycles through on a loading screen. A bundled static file (`static/loading-screen-tip-data.json`), captured from the real service and served verbatim — nothing here is editable at runtime, and every client gets the same list regardless of platform or room. The per-tip `Context`/`Visibility`/`PlatformMask` fields are the client’s own filters, applied client-side.",
+        "responses": {
+          "200": {
+            "description": "The bundled tips",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "Name": {
+                        "type": "string",
+                        "description": "A GUID (no dashes) — the tip’s id, not a display name"
+                      },
+                      "Title": {
+                        "type": "string"
+                      },
+                      "Message": {
+                        "type": "string"
+                      },
+                      "RoomNames": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Rooms to restrict the tip to; empty everywhere in the bundled set"
+                      },
+                      "Context": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "InputType": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "Visibility": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "AllowCycling": {
+                        "type": "boolean"
+                      },
+                      "RestrictToNewUsers": {
+                        "type": "boolean"
+                      },
+                      "ImageName": {
+                        "type": "string",
+                        "description": "An image key the client resolves against the img worker"
+                      },
+                      "PlatformMask": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Bit field of the platforms the tip shows on",
+                        "example": 12345
+                      },
+                      "CreatedAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "Name",
+                      "Title",
+                      "Message",
+                      "RoomNames",
+                      "Context",
+                      "InputType",
+                      "Visibility",
+                      "AllowCycling",
+                      "RestrictToNewUsers",
+                      "ImageName",
+                      "PlatformMask",
+                      "CreatedAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/config/{name}": {
+      "get": {
+        "operationId": "getConfigByName",
+        "tags": [
+          "Config"
+        ],
+        "summary": "Serve a config file",
+        "description": "Serves a file out of `static/config/` verbatim — `RRPlusConfig_v3.json` (the Rec Room Plus benefit lists), `SkuConfig_v1.json` (the Maker AI day-pass store copy) and a GUID-named binary blob today. `{name}` IS the filename, so publishing a config is dropping a file in that directory; nothing in the worker enumerates them, and not everything there is JSON.  A name with no extension also resolves against `<name>.json`, because the same file is asked for both ways — the game configs that point at these carry the extension (`Econ.MakerAI.DayPass.Config` is `\"SkuConfig_v1.json\"`), the client’s older config calls leave it off. An extension-less file wins over the `.json` guess.  These are byte-for-byte copies of what the real CDN served, BOM included, and are not rewritten or re-serialized on the way out.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The config’s filename. The `.json` may be left off.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The etag of a previously fetched copy; a match answers 304 with no body.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The config file, as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "`If-None-Match` matched the file’s etag (no body)"
+          },
+          "404": {
+            "description": "No config is published under that name"
+          }
+        }
+      }
+    },
+    "/sigs/{sigName}": {
+      "get": {
+        "operationId": "getSigsBySigName",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Serve a signature blob",
+        "description": "Streams the object stored under `sigs/<sigName>`. These are the anti-cheat signature blobs the client fetches at startup; nothing here inspects or validates them.",
+        "parameters": [
+          {
+            "name": "sigName",
+            "in": "path",
+            "required": true,
+            "description": "The blob name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "A single byte range (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`), parsed by R2 itself. Any `bytes=` value is answered 206 with a `Content-Range` naming the bytes enclosed — never a bare 200 carrying the whole object, which a chunked downloader would write at the offset it asked for. A multi-range or unsatisfiable value yields the whole object, but says so in the `Content-Range`. A unit other than `bytes` is ignored (200).",
+            "schema": {
+              "type": "string",
+              "example": "bytes=0-1023"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The etag of a previously fetched copy; a match answers 304 with no body.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signature blob",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "A byte range, when the request carried a `Range` header",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "`If-None-Match` matched the stored etag (no body)"
+          },
+          "400": {
+            "description": "The key contains `..` (no body)"
+          },
+          "404": {
+            "description": "No such object in the bucket"
+          },
+          "416": {
+            "description": "The `Range` header could not be satisfied (no body)"
+          }
+        }
+      }
+    },
+    "/room/{dataBlob}": {
+      "get": {
+        "operationId": "getRoomByDataBlob",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Serve room build data",
+        "description": "Streams the object stored under `room/<dataBlob>` — the saved scene the client\ndownloads to load a room. The name comes from a subroom’s `DataBlob` (see the `rooms`\nworker) and is date-foldered by the upload, e.g. `2026-02-03/<uuid>`, so it contains\nslashes.\n\nA room’s IMAGE also lives under this prefix, stored by its bare `ImageName` — the\nsame route serves both.",
+        "parameters": [
+          {
+            "name": "dataBlob",
+            "in": "path",
+            "required": true,
+            "description": "The blob name. May contain slashes.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "A single byte range (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`), parsed by R2 itself. Any `bytes=` value is answered 206 with a `Content-Range` naming the bytes enclosed — never a bare 200 carrying the whole object, which a chunked downloader would write at the offset it asked for. A multi-range or unsatisfiable value yields the whole object, but says so in the `Content-Range`. A unit other than `bytes` is ignored (200).",
+            "schema": {
+              "type": "string",
+              "example": "bytes=0-1023"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The etag of a previously fetched copy; a match answers 304 with no body.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The room data",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "A byte range, when the request carried a `Range` header",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "`If-None-Match` matched the stored etag (no body)"
+          },
+          "400": {
+            "description": "The key contains `..` (no body)"
+          },
+          "404": {
+            "description": "No such object in the bucket"
+          },
+          "416": {
+            "description": "The `Range` header could not be satisfied (no body)"
+          }
+        }
+      }
+    },
+    "/invention/{dataBlob}": {
+      "get": {
+        "operationId": "getInventionByDataBlob",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Serve invention data",
+        "description": "Streams the object stored under `invention/<dataBlob>` — the data the client downloads to spawn an invention. The name comes from an invention’s `CurrentVersion.BlobName` (see the `api` worker); like room blobs it is date-foldered, and it keeps the `.inv` extension the upload stored it under.",
+        "parameters": [
+          {
+            "name": "dataBlob",
+            "in": "path",
+            "required": true,
+            "description": "The blob name, including `.inv`. May contain slashes.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "A single byte range (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`), parsed by R2 itself. Any `bytes=` value is answered 206 with a `Content-Range` naming the bytes enclosed — never a bare 200 carrying the whole object, which a chunked downloader would write at the offset it asked for. A multi-range or unsatisfiable value yields the whole object, but says so in the `Content-Range`. A unit other than `bytes` is ignored (200).",
+            "schema": {
+              "type": "string",
+              "example": "bytes=0-1023"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The etag of a previously fetched copy; a match answers 304 with no body.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invention data",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "A byte range, when the request carried a `Range` header",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "`If-None-Match` matched the stored etag (no body)"
+          },
+          "400": {
+            "description": "The key contains `..` (no body)"
+          },
+          "404": {
+            "description": "No such object in the bucket"
+          },
+          "416": {
+            "description": "The `Range` header could not be satisfied (no body)"
+          }
+        }
+      }
+    },
+    "/data/{id}": {
+      "get": {
+        "operationId": "getDataById",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Serve a client data blob",
+        "description": "Streams the object stored under `data/<id>` — whatever the client uploaded as `UploadFileType` 2 (see the `storage` worker), a Holotar recording being the case observed. Like room and invention blobs the name is date-foldered by the upload, e.g. `2026-02-03/<uuid>`, so it contains slashes. The worker does not interpret the bytes — the prefix exists because the client expects to read these back from `/data/`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The blob name. May contain slashes.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "A single byte range (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`), parsed by R2 itself. Any `bytes=` value is answered 206 with a `Content-Range` naming the bytes enclosed — never a bare 200 carrying the whole object, which a chunked downloader would write at the offset it asked for. A multi-range or unsatisfiable value yields the whole object, but says so in the `Content-Range`. A unit other than `bytes` is ignored (200).",
+            "schema": {
+              "type": "string",
+              "example": "bytes=0-1023"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The etag of a previously fetched copy; a match answers 304 with no body.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The data blob",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "A byte range, when the request carried a `Range` header",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "`If-None-Match` matched the stored etag (no body)"
+          },
+          "400": {
+            "description": "The key contains `..` (no body)"
+          },
+          "404": {
+            "description": "No such object in the bucket"
+          },
+          "416": {
+            "description": "The `Range` header could not be satisfied (no body)"
+          }
+        }
+      }
+    },
+    "/avatar/{asset}": {
+      "get": {
+        "operationId": "getAvatarByAsset",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Serve a custom avatar item assetbundle",
+        "description": "Streams the object stored under `avatar/<asset>` — the built Unity assetbundle the client downloads to render a first-party custom avatar item on one body type. The name comes from a save’s `UnityAsset` (or `UnityAsset2`) in the item’s `CurrentSaves` (see the `api` worker), a bare filename such as `anx442dm1a79kp9n4kugkbgd0.assetbundle`. The worker does not interpret the bytes.",
+        "parameters": [
+          {
+            "name": "asset",
+            "in": "path",
+            "required": true,
+            "description": "The assetbundle filename. May contain slashes.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "A single byte range (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`), parsed by R2 itself. Any `bytes=` value is answered 206 with a `Content-Range` naming the bytes enclosed — never a bare 200 carrying the whole object, which a chunked downloader would write at the offset it asked for. A multi-range or unsatisfiable value yields the whole object, but says so in the `Content-Range`. A unit other than `bytes` is ignored (200).",
+            "schema": {
+              "type": "string",
+              "example": "bytes=0-1023"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The etag of a previously fetched copy; a match answers 304 with no body.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The assetbundle",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "A byte range, when the request carried a `Range` header",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "`If-None-Match` matched the stored etag (no body)"
+          },
+          "400": {
+            "description": "The key contains `..` (no body)"
+          },
+          "404": {
+            "description": "No such object in the bucket"
+          },
+          "416": {
+            "description": "The `Range` header could not be satisfied (no body)"
+          }
+        }
+      }
+    },
+    "/roomunityasset/{filename}": {
+      "get": {
+        "operationId": "getRoomunityassetByFilename",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Download a Studio authoring manifest",
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "path",
+            "required": true,
+            "description": "Uploaded JSON source manifest May contain slashes.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The source manifest",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "A byte range, when the request carried a `Range` header",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "`If-None-Match` matched the stored etag (no body)"
+          },
+          "400": {
+            "description": "The key contains `..` (no body)"
+          },
+          "404": {
+            "description": "No such object in the bucket"
+          },
+          "416": {
+            "description": "The `Range` header could not be satisfied (no body)"
+          }
+        }
+      }
+    },
+    "/unityasset/{filename}": {
+      "head": {
+        "operationId": "headUnityassetByFilename",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Check that a Rec Room Studio room bundle exists",
+        "description": "200 when `filename` names a stored Studio bundle, 404 otherwise. The Studio editor treats this HEAD as “already uploaded?” before it downloads the bytes with GET. No body.",
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "path",
+            "required": true,
+            "description": "The bundle filename from the room save. May contain slashes.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bundle exists (no body)"
+          },
+          "400": {
+            "description": "The filename contains `..` (no body)"
+          },
+          "404": {
+            "description": "No single stored bundle has this filename"
+          }
+        }
+      },
+      "get": {
+        "operationId": "getUnityassetByFilename",
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Serve a Rec Room Studio room bundle",
+        "description": "Streams the Studio asset bundle stored for `filename`. The name comes from a room save’s `UnitySubAssets` (or from `GET /rooms/{roomId}/subrooms/{subRoomId}/unityasset` on the rooms worker) and is the R2 key the studio upload stored the bytes under. Only a filename recorded in `unity_asset` is served: anything else is a 404, as is a missing table. The worker does not interpret the bytes.",
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "path",
+            "required": true,
+            "description": "The bundle filename from the room save. May contain slashes.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "A single byte range (`bytes=start-end`, `bytes=start-`, `bytes=-suffix`), parsed by R2 itself. Any `bytes=` value is answered 206 with a `Content-Range` naming the bytes enclosed — never a bare 200 carrying the whole object, which a chunked downloader would write at the offset it asked for. A multi-range or unsatisfiable value yields the whole object, but says so in the `Content-Range`. A unit other than `bytes` is ignored (200).",
+            "schema": {
+              "type": "string",
+              "example": "bytes=0-1023"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The etag of a previously fetched copy; a match answers 304 with no body.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The asset bundle",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "A byte range, when the request carried a `Range` header",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "`If-None-Match` matched the stored etag (no body)"
+          },
+          "400": {
+            "description": "The key contains `..` (no body)"
+          },
+          "404": {
+            "description": "No such object in the bucket"
+          },
+          "416": {
+            "description": "The `Range` header could not be satisfied (no body)"
+          }
+        }
+      }
+    }
+  },
+  "components": {}
+}

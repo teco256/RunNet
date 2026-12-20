@@ -1,0 +1,19 @@
+{
+  "SubRoomId": 20,
+  "RoomId": 11,
+  "CreatorAccountId": null,
+  "UnitySceneId": "58763055-2dfb-4814-80b8-16fac5c85709",
+  "Name": "Spillway",
+  "LastModeratedSaveModerationState": 0,
+  "IsSandbox": false,
+  "MaxPlayers": 8,
+  "Accessibility": 1,
+  "ShouldAutoStageSaves": true,
+  "StagedSubRoomDataSaveId": null,
+  "CurrentSave": null,
+  "DataBlob": "",
+  "RoomDataBlob": "",
+  "DataSavedAt": "",
+  "PersistenceVersion": 0,
+  "InventionUsage": ""
+}

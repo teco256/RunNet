@@ -1,0 +1,2269 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare accounts",
+    "description": "Account reads, profile mutations and lookups for recflare, a private-server\nreimplementation of the Rec Room backend. Accounts live in the shared `recflare`\nD1 database, whose `account` schema is owned by the `auth` worker.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://accounts.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An `access_token` from the auth worker’s `POST /connect/token`."
+      }
+    }
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Meta"
+        ],
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "accounts"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emojiConfig/whitelistedEmojis": {
+      "get": {
+        "operationId": "getEmojiConfigWhitelistedEmojis",
+        "tags": [
+          "Config"
+        ],
+        "summary": "Emoji a player may use as their displayEmoji",
+        "description": "A bare JSON array of emoji, in the order the client draws them. Static — not auth-gated, and identical for every player.",
+        "responses": {
+          "200": {
+            "description": "The whitelisted emoji, in picker order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The emoji a player may set as their displayEmoji, in picker order"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/me": {
+      "get": {
+        "operationId": "getAccountMe",
+        "tags": [
+          "Self"
+        ],
+        "summary": "The caller’s own account",
+        "description": "The private self DTO, including owner-only fields (email, remaining username changes). An account with no stored row falls back to a synthesized default.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller’s account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accountId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "profileImage": {
+                      "type": "string",
+                      "description": "Avatar object key"
+                    },
+                    "bannerImage": {
+                      "type": "string",
+                      "description": "Profile banner key — always \"\" (nothing sets it yet)"
+                    },
+                    "displayEmoji": {
+                      "type": "string",
+                      "description": "Emoji beside the display name, set by PUT /account/me/emoji; \"\" when unset"
+                    },
+                    "isJunior": {
+                      "type": "boolean"
+                    },
+                    "platforms": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "PlatformType bitmask of linked platforms",
+                      "example": 12345
+                    },
+                    "personalPronouns": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Pronoun flags bitmask",
+                      "example": 12345
+                    },
+                    "identityFlags": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Identity flags bitmask",
+                      "example": 12345
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                    },
+                    "email": {
+                      "type": "string",
+                      "description": "\"\" when unset — never null: the client reads it as a string, and the hub frame this DTO also rides drops null values outright"
+                    },
+                    "birthday": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+                      "description": "A fixed placeholder — birthdays are not stored"
+                    },
+                    "availableUsernameChanges": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Remaining username changes",
+                      "example": 12345
+                    },
+                    "isDeleted": {
+                      "type": "boolean",
+                      "description": "Whether the player asked the website to delete this account (a mark, not a deletion)"
+                    },
+                    "deletedAt": {
+                      "description": "When they asked; present only when isDeleted",
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "accountId",
+                    "username",
+                    "displayName",
+                    "profileImage",
+                    "bannerImage",
+                    "displayEmoji",
+                    "isJunior",
+                    "platforms",
+                    "personalPronouns",
+                    "identityFlags",
+                    "createdAt",
+                    "email",
+                    "birthday",
+                    "availableUsernameChanges",
+                    "isDeleted"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/account/search": {
+      "get": {
+        "operationId": "getAccountSearch",
+        "tags": [
+          "Lookup"
+        ],
+        "summary": "Prefix-search accounts by username",
+        "description": "Case-insensitive prefix match on username, ordered alphabetically.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "description": "Username prefix; empty matches nothing meaningful",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "required": false,
+            "description": "How many to return (default and max 20); fewer reads fewer rows",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching public accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "accountId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "profileImage": {
+                        "type": "string",
+                        "description": "Avatar object key"
+                      },
+                      "bannerImage": {
+                        "type": "string",
+                        "description": "Profile banner key — always \"\" (nothing sets it yet)"
+                      },
+                      "displayEmoji": {
+                        "type": "string",
+                        "description": "Emoji beside the display name, set by PUT /account/me/emoji; \"\" when unset"
+                      },
+                      "isJunior": {
+                        "type": "boolean"
+                      },
+                      "platforms": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "PlatformType bitmask of linked platforms",
+                        "example": 12345
+                      },
+                      "personalPronouns": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Pronoun flags bitmask",
+                        "example": 12345
+                      },
+                      "identityFlags": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Identity flags bitmask",
+                        "example": 12345
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "username",
+                      "displayName",
+                      "profileImage",
+                      "bannerImage",
+                      "displayEmoji",
+                      "isJunior",
+                      "platforms",
+                      "personalPronouns",
+                      "identityFlags",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/username/{name}": {
+      "get": {
+        "operationId": "getAccountUsernameByName",
+        "tags": [
+          "Lookup"
+        ],
+        "summary": "A single public account, by exact username",
+        "description": "Case-insensitive exact match; a leading `@` is ignored. 404 when no account has the name.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The username, exactly (case-insensitive)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The public account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accountId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "profileImage": {
+                      "type": "string",
+                      "description": "Avatar object key"
+                    },
+                    "bannerImage": {
+                      "type": "string",
+                      "description": "Profile banner key — always \"\" (nothing sets it yet)"
+                    },
+                    "displayEmoji": {
+                      "type": "string",
+                      "description": "Emoji beside the display name, set by PUT /account/me/emoji; \"\" when unset"
+                    },
+                    "isJunior": {
+                      "type": "boolean"
+                    },
+                    "platforms": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "PlatformType bitmask of linked platforms",
+                      "example": 12345
+                    },
+                    "personalPronouns": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Pronoun flags bitmask",
+                      "example": 12345
+                    },
+                    "identityFlags": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Identity flags bitmask",
+                      "example": 12345
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "accountId",
+                    "username",
+                    "displayName",
+                    "profileImage",
+                    "bannerImage",
+                    "displayEmoji",
+                    "isJunior",
+                    "platforms",
+                    "personalPronouns",
+                    "identityFlags",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No account has that username"
+          }
+        }
+      }
+    },
+    "/account": {
+      "get": {
+        "operationId": "getAccount",
+        "tags": [
+          "Lookup"
+        ],
+        "summary": "A single public account, by exact username (query form)",
+        "description": "Same as `/account/username/:name`, with the name as `?username=`. 404 when no account has the name.",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "required": true,
+            "description": "The username, exactly (case-insensitive)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The public account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accountId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "profileImage": {
+                      "type": "string",
+                      "description": "Avatar object key"
+                    },
+                    "bannerImage": {
+                      "type": "string",
+                      "description": "Profile banner key — always \"\" (nothing sets it yet)"
+                    },
+                    "displayEmoji": {
+                      "type": "string",
+                      "description": "Emoji beside the display name, set by PUT /account/me/emoji; \"\" when unset"
+                    },
+                    "isJunior": {
+                      "type": "boolean"
+                    },
+                    "platforms": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "PlatformType bitmask of linked platforms",
+                      "example": 12345
+                    },
+                    "personalPronouns": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Pronoun flags bitmask",
+                      "example": 12345
+                    },
+                    "identityFlags": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Identity flags bitmask",
+                      "example": 12345
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "accountId",
+                    "username",
+                    "displayName",
+                    "profileImage",
+                    "bannerImage",
+                    "displayEmoji",
+                    "isJunior",
+                    "platforms",
+                    "personalPronouns",
+                    "identityFlags",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No account has that username"
+          }
+        }
+      }
+    },
+    "/account/bulk": {
+      "get": {
+        "operationId": "getAccountBulk",
+        "tags": [
+          "Lookup"
+        ],
+        "summary": "Look up many accounts by id",
+        "description": "Accepts repeated `id` values (query params and/or a form-urlencoded body) and comma-separated lists. Every requested id appears in the response — ids with no stored row get a synthesized default.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "Repeatable; each value may be a comma-separated list of ids",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One public account per requested id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "accountId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "profileImage": {
+                        "type": "string",
+                        "description": "Avatar object key"
+                      },
+                      "bannerImage": {
+                        "type": "string",
+                        "description": "Profile banner key — always \"\" (nothing sets it yet)"
+                      },
+                      "displayEmoji": {
+                        "type": "string",
+                        "description": "Emoji beside the display name, set by PUT /account/me/emoji; \"\" when unset"
+                      },
+                      "isJunior": {
+                        "type": "boolean"
+                      },
+                      "platforms": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "PlatformType bitmask of linked platforms",
+                        "example": 12345
+                      },
+                      "personalPronouns": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Pronoun flags bitmask",
+                        "example": 12345
+                      },
+                      "identityFlags": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Identity flags bitmask",
+                        "example": 12345
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "username",
+                      "displayName",
+                      "profileImage",
+                      "bannerImage",
+                      "displayEmoji",
+                      "isJunior",
+                      "platforms",
+                      "personalPronouns",
+                      "identityFlags",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postAccountBulk",
+        "tags": [
+          "Lookup"
+        ],
+        "summary": "Look up many accounts by id",
+        "description": "Accepts repeated `id` values (query params and/or a form-urlencoded body) and comma-separated lists. Every requested id appears in the response — ids with no stored row get a synthesized default.",
+        "requestBody": {
+          "description": "Repeated `id` fields",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ],
+                    "description": "Repeatable; each value may be a comma-separated list of ids"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ],
+                    "description": "Repeatable; each value may be a comma-separated list of ids"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One public account per requested id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "accountId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "example": 12345
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "profileImage": {
+                        "type": "string",
+                        "description": "Avatar object key"
+                      },
+                      "bannerImage": {
+                        "type": "string",
+                        "description": "Profile banner key — always \"\" (nothing sets it yet)"
+                      },
+                      "displayEmoji": {
+                        "type": "string",
+                        "description": "Emoji beside the display name, set by PUT /account/me/emoji; \"\" when unset"
+                      },
+                      "isJunior": {
+                        "type": "boolean"
+                      },
+                      "platforms": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "PlatformType bitmask of linked platforms",
+                        "example": 12345
+                      },
+                      "personalPronouns": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Pronoun flags bitmask",
+                        "example": 12345
+                      },
+                      "identityFlags": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Identity flags bitmask",
+                        "example": 12345
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                      }
+                    },
+                    "required": [
+                      "accountId",
+                      "username",
+                      "displayName",
+                      "profileImage",
+                      "bannerImage",
+                      "displayEmoji",
+                      "isJunior",
+                      "platforms",
+                      "personalPronouns",
+                      "identityFlags",
+                      "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/{id}/bio": {
+      "get": {
+        "operationId": "getAccountByIdBio",
+        "tags": [
+          "Lookup"
+        ],
+        "summary": "A player’s bio",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Account id; non-numeric is 400",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bio (empty string when unset)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accountId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "bio": {
+                      "type": "string",
+                      "description": "\"\" when unset"
+                    }
+                  },
+                  "required": [
+                    "accountId",
+                    "bio"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Non-numeric id (empty body)"
+          }
+        }
+      }
+    },
+    "/account/{id}": {
+      "get": {
+        "operationId": "getAccountById",
+        "tags": [
+          "Lookup"
+        ],
+        "summary": "A single public account",
+        "description": "An id with no stored row falls back to a synthesized default account.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Account id; non-numeric is 400",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The public account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accountId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "profileImage": {
+                      "type": "string",
+                      "description": "Avatar object key"
+                    },
+                    "bannerImage": {
+                      "type": "string",
+                      "description": "Profile banner key — always \"\" (nothing sets it yet)"
+                    },
+                    "displayEmoji": {
+                      "type": "string",
+                      "description": "Emoji beside the display name, set by PUT /account/me/emoji; \"\" when unset"
+                    },
+                    "isJunior": {
+                      "type": "boolean"
+                    },
+                    "platforms": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "PlatformType bitmask of linked platforms",
+                      "example": 12345
+                    },
+                    "personalPronouns": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Pronoun flags bitmask",
+                      "example": 12345
+                    },
+                    "identityFlags": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Identity flags bitmask",
+                      "example": 12345
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "accountId",
+                    "username",
+                    "displayName",
+                    "profileImage",
+                    "bannerImage",
+                    "displayEmoji",
+                    "isJunior",
+                    "platforms",
+                    "personalPronouns",
+                    "identityFlags",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Non-numeric id (empty body)"
+          }
+        }
+      }
+    },
+    "/account/create": {
+      "post": {
+        "operationId": "postAccountCreate",
+        "tags": [
+          "Self"
+        ],
+        "summary": "Create an account",
+        "description": "Mints a new account with an auto-assigned random username (players don’t choose one initially). Not auth-gated. `platformId` is parsed but not yet persisted.",
+        "requestBody": {
+          "description": "Platform fields",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platform": {
+                    "description": "PlatformType integer string; defaults to 0",
+                    "type": "string"
+                  },
+                  "platformId": {
+                    "description": "Parsed for fidelity; currently unused",
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platform": {
+                    "description": "PlatformType integer string; defaults to 0",
+                    "type": "string"
+                  },
+                  "platformId": {
+                    "description": "Parsed for fidelity; currently unused",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created account, in a result envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "accountId": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "example": 12345
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "profileImage": {
+                          "type": "string",
+                          "description": "Avatar object key"
+                        },
+                        "bannerImage": {
+                          "type": "string",
+                          "description": "Profile banner key — always \"\" (nothing sets it yet)"
+                        },
+                        "displayEmoji": {
+                          "type": "string",
+                          "description": "Emoji beside the display name, set by PUT /account/me/emoji; \"\" when unset"
+                        },
+                        "isJunior": {
+                          "type": "boolean"
+                        },
+                        "platforms": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "PlatformType bitmask of linked platforms",
+                          "example": 12345
+                        },
+                        "personalPronouns": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Pronoun flags bitmask",
+                          "example": 12345
+                        },
+                        "identityFlags": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Identity flags bitmask",
+                          "example": 12345
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "username",
+                        "displayName",
+                        "profileImage",
+                        "bannerImage",
+                        "displayEmoji",
+                        "isJunior",
+                        "platforms",
+                        "personalPronouns",
+                        "identityFlags",
+                        "createdAt"
+                      ]
+                    },
+                    "error": {
+                      "description": "Present (with success:false) on failure",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "value"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/parentalcontrol/me": {
+      "get": {
+        "operationId": "getParentalcontrolMe",
+        "tags": [
+          "Self"
+        ],
+        "summary": "The caller’s parental-control flags",
+        "description": "Nothing stores parental controls yet; purchases are always allowed.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Parental-control flags",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accountId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "disallowInAppPurchases": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "accountId",
+                    "disallowInAppPurchases"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/accountprivacysettings/{id}": {
+      "get": {
+        "operationId": "getAccountprivacysettingsById",
+        "tags": [
+          "Lookup"
+        ],
+        "summary": "An account’s privacy settings",
+        "description": "Nothing stores per-player privacy yet; the id is echoed and recent history is reported visible (a bare `{}` fails the client’s deserializer).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Account id (digits only)",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Privacy settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accountId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "example": 12345
+                    },
+                    "isRecentHistoryVisible": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "accountId",
+                    "isRecentHistoryVisible"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/me/displayname": {
+      "put": {
+        "operationId": "putAccountMeDisplayname",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Set display name",
+        "description": "Persisted and broadcast via an AccountUpdate notification.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty, over 15 characters, outside the display name charset, or profane (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Trimmed; Latin letters, digits, spaces and .,'!?_&()#@:+- only, max 15, no profanity. Empty or invalid is rejected (400)"
+                  }
+                },
+                "required": [
+                  "displayName"
+                ]
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Trimmed; Latin letters, digits, spaces and .,'!?_&()#@:+- only, max 15, no profanity. Empty or invalid is rejected (400)"
+                  }
+                },
+                "required": [
+                  "displayName"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/me/username": {
+      "put": {
+        "operationId": "putAccountMeUsername",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Change username",
+        "description": "Letters and digits only, at most 50 characters, and free of profanity (the same word list as `api`’s `POST /api/sanitize/v1/isPure`). Rejects a name taken by another account and requires a remaining change; on success the name is persisted and the counter decremented. Always HTTP 200 — failures carry a message in `error` (see the UsernameResult envelope).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result envelope (success or a validation error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "accountId": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "example": 12345
+                            },
+                            "username": {
+                              "type": "string"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "profileImage": {
+                              "type": "string",
+                              "description": "Avatar object key"
+                            },
+                            "bannerImage": {
+                              "type": "string",
+                              "description": "Profile banner key — always \"\" (nothing sets it yet)"
+                            },
+                            "displayEmoji": {
+                              "type": "string",
+                              "description": "Emoji beside the display name, set by PUT /account/me/emoji; \"\" when unset"
+                            },
+                            "isJunior": {
+                              "type": "boolean"
+                            },
+                            "platforms": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "PlatformType bitmask of linked platforms",
+                              "example": 12345
+                            },
+                            "personalPronouns": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Pronoun flags bitmask",
+                              "example": 12345
+                            },
+                            "identityFlags": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Identity flags bitmask",
+                              "example": 12345
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "accountId",
+                            "username",
+                            "displayName",
+                            "profileImage",
+                            "bannerImage",
+                            "displayEmoji",
+                            "isJunior",
+                            "platforms",
+                            "personalPronouns",
+                            "identityFlags",
+                            "createdAt"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "const": ""
+                        }
+                      ]
+                    },
+                    "error": {
+                      "description": "Present (with success:false) on failure",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "value"
+                  ],
+                  "description": "value is the updated account on success, \"\" on failure"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Trimmed; letters and digits only, max 50, no profanity. Must be unique and changes must remain"
+                  }
+                },
+                "required": [
+                  "username"
+                ]
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Trimmed; letters and digits only, max 50, no profanity. Must be unique and changes must remain"
+                  }
+                },
+                "required": [
+                  "username"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/me/email": {
+      "post": {
+        "operationId": "postAccountMeEmail",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Change email (sends a confirmation code)",
+        "description": "STAGES the change. An account with a confirmed address is sent a six-digit code THERE first (its owner approves the change); once that code is posted to `POST /account/me/email/confirm`, a second code goes to the NEW address, and posting that one applies the change. An account with no address gets only the second step. Each email links to the website’s `/confirm-email` page. `{ success: true }` means a code was sent. Re-saving the current address applies at once. An address on another account (case-insensitive) is refused with `{ success: false, error }`; so is a repeat within two minutes of the last code, except that an account with no address may enter a DIFFERENT address at any time. The malformed-address refusal has no body.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Code sent (or the same address re-saved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a syntactically valid address (empty body), or already on another account / asked again too soon",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "502": {
+            "description": "The confirmation email could not be sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "A syntactically valid address (RFC 5321/5322, so at most 254); otherwise 400"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "A syntactically valid address (RFC 5321/5322, so at most 254); otherwise 400"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/me/email/pending": {
+      "get": {
+        "operationId": "getAccountMeEmailPending",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "The email change awaiting confirmation",
+        "description": "The address a code is out for, and where the code went — the current address while it is approving the change, the new one while it is confirming itself — or nulls when no change is in flight (none staged, or the code lapsed or was spent by a wrong guess).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pending change, or nulls",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pending": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The address awaiting confirmation, or null when no change is in flight"
+                    },
+                    "sentTo": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where the code went: the current address, or the new one when there was none"
+                    }
+                  },
+                  "required": [
+                    "pending",
+                    "sentTo"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/account/me/email/confirm": {
+      "post": {
+        "operationId": "postAccountMeEmailConfirm",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Confirm an email change step with the emailed code",
+        "description": "Spends the code staged by `POST /account/me/email`. When it was the CURRENT address approving the change, a second code is sent to the new address and `applied` is false, with `pending`/`sentTo` saying so; when it was the new address confirming itself, the change is applied and `applied` is true. The code works ONCE: a wrong one voids the change. The refusal is the same sentence whether the code was wrong, has lapsed (30 minutes) or was never issued. The address is re-checked against other accounts as it lands.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Step confirmed; `applied` says whether the change landed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "applied": {
+                      "type": "boolean",
+                      "description": "Whether the change has landed, or a second code is now out"
+                    },
+                    "pending": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The new address, while a second code is out"
+                    },
+                    "sentTo": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where that second code went (the new address)"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "applied",
+                    "pending",
+                    "sentTo"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No code, a code that is wrong / lapsed / not issued, or an address another account took meanwhile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "502": {
+            "description": "The second code’s email could not be sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The six digits from the email"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The six digits from the email"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/me/phone": {
+      "post": {
+        "operationId": "postAccountMePhone",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Set phone number",
+        "description": "Persisted on the account row. Not broadcast.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty phone (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Trimmed; empty is rejected (400)"
+                  }
+                },
+                "required": [
+                  "phone"
+                ]
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Trimmed; empty is rejected (400)"
+                  }
+                },
+                "required": [
+                  "phone"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/me/identityflags": {
+      "put": {
+        "operationId": "putAccountMeIdentityflags",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Set identity flags",
+        "description": "`identityFlags` bitmask. In the public DTO, so the update is broadcast via AccountUpdate.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The identityFlags bitmask",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identityFlags": {
+                    "type": "string",
+                    "description": "Integer string bitmask; non-numeric is 400"
+                  }
+                },
+                "required": [
+                  "identityFlags"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identityFlags": {
+                    "type": "string",
+                    "description": "Integer string bitmask; non-numeric is 400"
+                  }
+                },
+                "required": [
+                  "identityFlags"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Non-numeric identityFlags (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/account/me/personalpronouns": {
+      "put": {
+        "operationId": "putAccountMePersonalpronouns",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Set personal pronouns",
+        "description": "Posted as `pronounFlags`. The response carries no account, so the client learns the new value only from the broadcast AccountUpdate.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The pronounFlags bitmask",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pronounFlags": {
+                    "type": "string",
+                    "description": "Integer string bitmask; non-numeric is 400"
+                  }
+                },
+                "required": [
+                  "pronounFlags"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pronounFlags": {
+                    "type": "string",
+                    "description": "Integer string bitmask; non-numeric is 400"
+                  }
+                },
+                "required": [
+                  "pronounFlags"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Non-numeric pronounFlags (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/account/me/bio": {
+      "put": {
+        "operationId": "putAccountMeBio",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Set bio",
+        "description": "Free text up to 255 characters; empty is allowed. Persisted and broadcast.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bio over 255 characters (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bio": {
+                    "type": "string",
+                    "description": "Free text, max 255; empty is allowed"
+                  }
+                },
+                "required": [
+                  "bio"
+                ]
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bio": {
+                    "type": "string",
+                    "description": "Free text, max 255; empty is allowed"
+                  }
+                },
+                "required": [
+                  "bio"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/me/emoji": {
+      "put": {
+        "operationId": "putAccountMeEmoji",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Set display emoji",
+        "description": "Persists the emoji shown beside the display name and broadcasts it in the AccountUpdate payload. The value must be one the whitelist serves; an empty value clears the pick. Setting one requires Rec Room Plus (the token’s `rn.plus` claim); clearing does not.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "A whitelisted emoji, or \"\" to clear",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayEmoji": {
+                    "type": "string",
+                    "description": "A whitelisted emoji, or \"\" to clear"
+                  }
+                },
+                "required": [
+                  "displayEmoji"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayEmoji": {
+                    "type": "string",
+                    "description": "A whitelisted emoji, or \"\" to clear"
+                  }
+                },
+                "required": [
+                  "displayEmoji"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a whitelisted emoji (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          },
+          "403": {
+            "description": "Setting an emoji without Rec Room Plus (empty body)"
+          }
+        }
+      }
+    },
+    "/account/me/bannerimage": {
+      "put": {
+        "operationId": "putAccountMeBannerimage",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Set profile banner image",
+        "description": "Persists the banner object key and broadcasts it in the AccountUpdate payload. The key names an image the player already uploaded — typically one of their own photos (`sharecamera/…`) — so nothing is uploaded here.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The banner object key",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "imageName": {
+                    "type": "string",
+                    "description": "Banner object key; empty is rejected (400)"
+                  }
+                },
+                "required": [
+                  "imageName"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "imageName": {
+                    "type": "string",
+                    "description": "Banner object key; empty is rejected (400)"
+                  }
+                },
+                "required": [
+                  "imageName"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty imageName (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/account/me/profileimage": {
+      "put": {
+        "operationId": "putAccountMeProfileimage",
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Set profile image",
+        "description": "Persists the avatar object key and broadcasts it in the AccountUpdate payload.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "The avatar object key",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "imageName": {
+                    "type": "string",
+                    "description": "Avatar object key; empty is rejected (400)"
+                  }
+                },
+                "required": [
+                  "imageName"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "imageName": {
+                    "type": "string",
+                    "description": "Avatar object key; empty is rejected (400)"
+                  }
+                },
+                "required": [
+                  "imageName"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty imageName (empty body)"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    }
+  }
+}

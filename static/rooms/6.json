@@ -1,0 +1,89 @@
+{
+  "RoomId": 6,
+  "Name": "DiscGolfLake",
+  "Description": "A leisurely stroll through the grass. Throw your disc into the goal. Sounds easy, right?",
+  "ImageName": "DiscGolfLake.jpg",
+  "WarningMask": 0,
+  "CustomWarning": null,
+  "CreatorAccountId": 1,
+  "State": 0,
+  "Accessibility": 1,
+  "PublishState": 0,
+  "SupportsLevelVoting": false,
+  "IsRRO": true,
+  "IsRecRoomApproved": false,
+  "ExcludeFromLists": false,
+  "ExcludeFromSearch": false,
+  "SupportsScreens": true,
+  "SupportsWalkVR": true,
+  "SupportsTeleportVR": true,
+  "SupportsVRLow": true,
+  "SupportsQuest2": true,
+  "SupportsMobile": true,
+  "SupportsJuniors": true,
+  "MinLevel": 0,
+  "AgeRating": 2,
+  "CreatedAt": "2026-03-11T06:48:51.320270Z",
+  "PublishedAt": "2026-03-11T06:48:51.320270Z",
+  "BecameRRStudioRoomAt": null,
+  "Stats": {
+    "CheerCount": 0,
+    "FavoriteCount": 0,
+    "VisitorCount": 0,
+    "VisitCount": 0
+  },
+  "DataBlob": "",
+  "DataBlobHash": null,
+  "BoostCount": 0,
+  "CurrentSnapshotId": null,
+  "CCU": null,
+  "RankingContext": null,
+  "IsDorm": false,
+  "IsPlacePlay": false,
+  "MaxPlayerCalculationMode": 0,
+  "MaxPlayers": 4,
+  "CloningAllowed": true,
+  "DisableMicAutoMute": false,
+  "DisableRoomComments": false,
+  "EncryptVoiceChat": false,
+  "ToxmodEnabled": true,
+  "LoadScreenLocked": false,
+  "UgcVersion": 1,
+  "PersistenceVersion": 0,
+  "UgcSubVersion": null,
+  "MinUgcSubVersion": null,
+  "AutoLocalizeRoom": false,
+  "LocalizationContext": {
+    "TargetLocale": null,
+    "Scope": null,
+    "LocalizedFields": [
+      "Description",
+      "CustomWarning"
+    ]
+  },
+  "IsDeveloperOwned": true,
+  "RankedEntityId": "6",
+  "SubRooms": [],
+  "Roles": [
+    {
+      "AccountId": 1,
+      "Role": 255,
+      "LastChangedByAccountId": null,
+      "InvitedRole": 0
+    }
+  ],
+  "IsJuniorCreated": false,
+  "Tags": [
+    {
+      "Tag": "rro",
+      "Type": 2
+    }
+  ],
+  "PromoImages": [],
+  "PromoExternalContent": [],
+  "LoadScreens": [],
+  "RestrictedCircuitsAllowListNames": [],
+  "InventionUsage": "",
+  "_progressionEnabled": false,
+  "_progressionDailyLimit": 0
+}

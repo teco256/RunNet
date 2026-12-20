@@ -1,0 +1,19 @@
+{
+  "SubRoomId": 19,
+  "RoomId": 11,
+  "CreatorAccountId": null,
+  "UnitySceneId": "380d18b5-de9c-49f3-80f7-f4a95c1de161",
+  "Name": "Clearcut",
+  "LastModeratedSaveModerationState": 0,
+  "IsSandbox": false,
+  "MaxPlayers": 8,
+  "Accessibility": 1,
+  "ShouldAutoStageSaves": true,
+  "StagedSubRoomDataSaveId": null,
+  "CurrentSave": null,
+  "DataBlob": "",
+  "RoomDataBlob": "",
+  "DataSavedAt": "",
+  "PersistenceVersion": 0,
+  "InventionUsage": ""
+}

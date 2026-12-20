@@ -1,0 +1,90 @@
+[
+  {
+    "id": "Rooms_ContinuePlaying_WatchHome",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ContinuePlaying",
+    "source": "Recent",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Continue Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_FriendsPlaying_WatchHome",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_FriendsPlaying",
+    "source": "FriendPresence",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Friends are Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_HotRooms_WatchHome",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_HotRooms",
+    "source": "Hot",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Hot Rooms\",\"supportsDedupe\":false,\"numRows\":2,\"sizePerPlatform\":\"\",\"backgroundColor\":\"#F3DDCE\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_RRO_WatchHome",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_RRO",
+    "source": "Hot",
+    "sourceMetadata": "rro",
+    "displayMetadata": "{\"DisplayTitle\":\"Rec Room Originals\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Items_Featured_WatchHome",
+    "sectionType": 4,
+    "sectionSubType": "Items_Featured",
+    "source": "Store",
+    "sourceMetadata": "FeaturedItems",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Items_FeaturedCustom_WatchHome",
+    "sectionType": 8,
+    "sectionSubType": "Items_FeaturedCustom",
+    "source": "Featured",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Inventions_Featured_WatchHome",
+    "sectionType": 2,
+    "sectionSubType": "Inventions_Featured",
+    "source": "FeaturedInventions",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Inventions_FeaturedDormSkins_WatchHome",
+    "sectionType": 2,
+    "sectionSubType": "Inventions_FeaturedDormSkins",
+    "source": "FeaturedDormSkins",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Events_My_WatchHome",
+    "sectionType": 5,
+    "sectionSubType": "Events_My",
+    "source": "MyEvents",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Clubs_My_WatchHome",
+    "sectionType": 3,
+    "sectionSubType": "Clubs_My",
+    "source": "ClubsIBelongTo",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Top5_WatchHome",
+    "sectionType": 7,
+    "sectionSubType": "Top5",
+    "source": "",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  }
+]

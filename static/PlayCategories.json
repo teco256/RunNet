@@ -1,0 +1,50 @@
+[
+  {
+    "id": "RoomCategories_Creative_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Creative",
+    "source": "Search",
+    "sourceMetadata": "^RunTheBlock",
+    "displayMetadata": "{\"DisplayTitle\":\"RunTheBlock\",\"query\":\"^RunTheBlock\"}"
+  },
+  {
+    "id": "RoomCategories_Featured_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Featured",
+    "source": "Search",
+    "sourceMetadata": "#featured",
+    "displayMetadata": "{\"DisplayTitle\":\"Featured\",\"query\":\"#featured\"}"
+  },
+  {
+    "id": "RoomCategories_Quests_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Quests",
+    "source": "Search",
+    "sourceMetadata": "#quest #rro",
+    "displayMetadata": "{\"DisplayTitle\":\"QUESTS\",\"query\":\"#quest #rro\"}"
+  },
+  {
+    "id": "RoomCategories_Shooters_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Shooters",
+    "source": "Search",
+    "sourceMetadata": "^PlayerChase | ^DrillSim2  | ^Extreme-Dropper | ^FleeTheRisingLava | ^BrokenGuns | ^ZombieCitySim.2 ",
+    "displayMetadata": "{\"DisplayTitle\":\"State of the Art\",\"query\":\"^PlayerChase | ^DrillSim2  | ^Extreme-Dropper | ^FleeTheRisingLava | ^BrokenGuns | ^ZombieCitySim.2 \"}"
+  },
+  {
+    "id": "RoomCategories_Sports_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_Sports",
+    "source": "Search",
+    "sourceMetadata": "#sports #rro | #pvp #rro",
+    "displayMetadata": "{\"DisplayTitle\":\"SPORTS & PVP\",\"query\":\"#sports #rro | #pvp #rro\"}"
+  },
+  {
+    "id": "RoomCategories_StuntRunner_PlayCategories",
+    "sectionType": 11,
+    "sectionSubType": "RoomCategories_StuntRunner",
+    "source": "Search",
+    "sourceMetadata": "#stuntrunner #community",
+    "displayMetadata": "{\"DisplayTitle\":\"COMMUNITY\",\"query\":\"#stuntrunner #community\"}"
+  }
+]

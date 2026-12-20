@@ -1,0 +1,14 @@
+{
+  "ProgressionEventId": 18,
+  "Name": "Archived Progression Event",
+  "Description": "",
+  "StartTime": "2023-04-14T00:00:00Z",
+  "EndTime": "2023-04-28T00:00:00Z",
+  "CollectionEndTime": "2023-05-05T00:00:00Z",
+  "Rewards": [],
+  "KeepsakeRoomIds": [],
+  "XpBoostSettings": {
+    "Enabled": false,
+    "Multiplier": 1.0
+  }
+}

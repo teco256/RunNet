@@ -1,0 +1,162 @@
+[
+  {
+    "id": "Rooms_ForYou_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ForYou",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "foryou",
+    "displayMetadata": "{\"DisplayTitle\":\"Recommended For You\",\"supportsDedupe\":true,\"numRows\":2,\"sizePerPlatform\":\"\",\"backgroundColor\":\"#F3DDCE\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_HotRooms_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_HotRooms",
+    "source": "Hot",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Hot Rooms\",\"supportsDedupe\":true,\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_New_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_New",
+    "source": "Hot",
+    "sourceMetadata": "new",
+    "displayMetadata": "{\"DisplayTitle\":\"New\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_RRO_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_RRO",
+    "source": "Hot",
+    "sourceMetadata": "rro",
+    "displayMetadata": "{\"DisplayTitle\":\"Rec Room Originals\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_ContinuePlaying_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ContinuePlaying",
+    "source": "Recent",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Continue Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_Rising_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Rising",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "rising",
+    "displayMetadata": "{\"DisplayTitle\":\"Rising Rooms\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_MyFavorites_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MyFavorites",
+    "source": "MyFavorites",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"My Favorites\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"all=highlight_scale_150\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_FriendsPlaying_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_FriendsPlaying",
+    "source": "FriendPresence",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Friends are Playing\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_TopEarning_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_TopEarning",
+    "source": "PlaylistById",
+    "sourceMetadata": "65380152",
+    "displayMetadata": "{\"DisplayTitle\":\"Top Earning\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_MySubscriptions_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MySubscriptions",
+    "source": "MySubscriptions",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"My Subscriptions\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_EarnRoomCurrency_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_EarnRoomCurrency_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "earnroomcurrency_algo",
+    "displayMetadata": "{\"DisplayTitle\":\"Earn Room Currency\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_Roleplay_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Roleplay_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "roleplay_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Roleplay\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_Casual_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Casual_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "casual_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Casual\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_Horror_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Horror_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "horror_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Horror\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_Battle_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Battle_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "battle_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Battle\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_Explore_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Explore_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "explore_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Explore\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_Quests_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Quests_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "quests_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Quests\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_Hangout_AlgoEndpoint_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Hangout_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "hangout_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Hangout\",\"supportsDedupe\":true,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_InkShowcase_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_InkShowcase",
+    "source": "PlaylistById",
+    "sourceMetadata": "52548973",
+    "displayMetadata": "{\"DisplayTitle\":\"Ink Showcase\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  },
+  {
+    "id": "Rooms_Featured_CommunityBoard",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Featured",
+    "source": "Featured",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Featured\",\"supportsDedupe\":false,\"numRows\":1,\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":false}"
+  }
+]

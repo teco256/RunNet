@@ -1,0 +1,19 @@
+{
+  "SubRoomId": 3,
+  "RoomId": 3,
+  "CreatorAccountId": null,
+  "UnitySceneId": "a673712c-877f-4749-b69a-4a4c6310d545",
+  "Name": "InkSpaceHome",
+  "LastModeratedSaveModerationState": 0,
+  "IsSandbox": false,
+  "MaxPlayers": 8,
+  "Accessibility": 1,
+  "ShouldAutoStageSaves": true,
+  "StagedSubRoomDataSaveId": null,
+  "CurrentSave": null,
+  "DataBlob": "",
+  "RoomDataBlob": "",
+  "DataSavedAt": "",
+  "PersistenceVersion": 0,
+  "InventionUsage": ""
+}

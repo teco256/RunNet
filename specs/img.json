@@ -1,0 +1,193 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare img",
+    "description": "Image hosting for recflare, a private-server reimplementation of the Rec Room\nbackend. Serves every image the client renders — profile photos, room thumbnails,\nclub banners and the photo feed — out of R2, with bundled static assets\n(`static/`) taking precedence over the bucket and `DefaultProfileImage.jpg` served\nas the fallback when a key is missing. Keys with an extension come from the\n`recflare-img` bucket; extensionless ones are `storage` uploads and come from the\nshared `recflare-cdn` bucket under its `image/` prefix. Optional center-crop and resize\nrun through the Photon WASM codec; `?sig=p1` adds the `Content-Signature` header\nthe client expects against `KEY:RSA:p1.rec.net` — a key-derived placeholder\nunless the `IMG_SIGNING_ENABLED` flag turns on real RSA-SHA1 signing.\n\nNote that this worker only serves bytes: the image metadata the client lists (the\n`SavedImage` records behind `/api/images/...`) lives in the `api` worker, which\npoints at keys here.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://img.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Service status",
+        "description": "Liveness probe. Always `{ service: \"img\", status: \"ok\" }`.",
+        "responses": {
+          "200": {
+            "description": "The worker is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "img"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{key}": {
+      "get": {
+        "operationId": "getByKey",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Serve an image by key",
+        "description": "Serves the image stored under `key`, which may contain slashes for nested objects\n(e.g. `Base/Clearcut.jpg`). A bundled static asset always wins over an R2 object of\nthe same key; when neither exists the bundled `DefaultProfileImage.jpg` is served\nwith a 200 rather than a 404, so the client never renders a broken image.\n\nWhich bucket the key resolves in depends on its extension. A key with one (always\nthe case for an `api` image upload) comes from `recflare-img`. A key WITHOUT one is\na `storage` upload and comes from the shared `recflare-cdn` bucket under its\n`image/` prefix, so `/2028-06-01/<uuid>` here serves `image/2028-06-01/<uuid>`\nthere.\n\nResponses carry `Cache-Control: public, max-age=31536000, immutable` — an uploaded\nimage is never rewritten in place, a new image gets a new key.\n\n`?width`/`?height`/`?cropSquare=1` run the body through the Photon codec and\nre-encode it — a PNG source stays PNG (alpha preserved), anything else becomes JPEG —\nwith no `ETag` (the source etag no longer describes the body), and the\n`If-None-Match` precondition is skipped. An out-of-range or non-integer dimension is\nignored and the original is served — never an error.\n\nA `Range` is honoured (206) only on the untouched stream, which is the only response\nthat advertises `Accept-Ranges`. A transform decodes the whole image and a real\nsignature covers the whole body, so those serve the entire result and ignore the\nheader. Where a range does apply, a `bytes=` request is never answered with a bare\n200: the `Content-Range` always states which bytes the body holds.",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "description": "Object key; may contain slashes. A key containing `..` is rejected (400).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "description": "Output width. Only 64, 128, 256, 512 or 1024 are honoured — any other value is ignored and the source served untouched. Given alone, height follows the aspect ratio.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                64,
+                128,
+                256,
+                512,
+                1024
+              ],
+              "example": 512
+            }
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "required": false,
+            "description": "Output height, same allowed set as `width`. Given alone, width follows the aspect ratio.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                64,
+                128,
+                256,
+                512,
+                1024
+              ],
+              "example": 512
+            }
+          },
+          {
+            "name": "cropSquare",
+            "in": "query",
+            "required": false,
+            "description": "`1` center-crops the source to a square before any resize. Used for the square profile/thumbnail slots. Any other value is ignored.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": false,
+            "description": "`p1` returns a `Content-Signature: key-id=KEY:RSA:p1.rec.net; data=<base64>` header. By default `data` is a PLACEHOLDER derived from the object key, not a real signature — the client requires the header to be present but does not verify it, and signing for real costs the streaming fast path. Set `IMG_SIGNING_ENABLED` for a true RSA-SHA1 signature over the bytes actually returned (i.e. the resized body when a transform applies); that also needs an `IMG_SIGNING_KEY`, without which the header is omitted entirely.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "p1"
+              ]
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Conditional request against the R2 object etag. Ignored when a transform is requested.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "A single byte range, parsed by R2 itself. Honoured with a 206 on the untouched stream only — ignored when a transform or a real signature applies, since both need the whole image. A `bytes=` value never yields a bare 200: the `Content-Range` names the bytes enclosed even where that is all of them.",
+            "schema": {
+              "type": "string",
+              "example": "bytes=0-1023"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image bytes (or the DefaultProfileImage.jpg fallback)",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "A byte range of the stored image, when the request carried a `Range`",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the stored object etag; no body"
+          },
+          "400": {
+            "description": "The key contained `..`; no body"
+          }
+        }
+      }
+    }
+  },
+  "components": {}
+}

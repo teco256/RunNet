@@ -1,0 +1,34 @@
+[
+    {
+        "id": "Store_HeadwearItems_StoreAccessories",
+        "sectionType": 4,
+        "sectionSubType": "Store_HeadwearItems",
+        "source": "Store",
+        "sourceMetadata": "headwearitems",
+        "displayMetadata": "{\"DisplayTitle\":\"Headwear\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_ShoulderItems_StoreAccessories",
+        "sectionType": 4,
+        "sectionSubType": "Store_ShoulderItems",
+        "source": "Store",
+        "sourceMetadata": "shoulderitems",
+        "displayMetadata": "{\"DisplayTitle\":\"Shoulders & Back\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_WaistItems_StoreAccessories",
+        "sectionType": 4,
+        "sectionSubType": "Store_WaistItems",
+        "source": "Store",
+        "sourceMetadata": "waistitems",
+        "displayMetadata": "{\"DisplayTitle\":\"Waist\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_GlovesItems_StoreAccessories",
+        "sectionType": 4,
+        "sectionSubType": "Store_GlovesItems",
+        "source": "Store",
+        "sourceMetadata": "handsitems",
+        "displayMetadata": "{\"DisplayTitle\":\"Hands\",\"numRows\":1}"
+    }
+]

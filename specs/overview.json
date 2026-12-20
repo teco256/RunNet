@@ -1,0 +1,9 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare API",
+    "version": "1.0.0",
+    "description": "Aggregated API reference for the **recflare** private-server backend — a\nreimplementation of the Rec Room services the game client talks to.\n\nUse the **dropdown at the top** to switch between services:\n\n- **auth — authentication & tokens**\n- **accounts — profiles & lookups**\n- **rooms — rooms, subrooms & browse feeds**\n- **match — matchmaking & presence**\n- **econ — avatar & economy**\n- **clubs — clubs & clubhouses**\n- **commerce — store catalog & purchases**\n- **chat — threads & messages**\n- **img — image serving & resizing**\n- **cdn — binary asset delivery**\n- **storage — uploads to the CDN bucket**\n- **playersettings — per-player settings**\n- **roomcomments — notes pinned in a room**\n- **discovery — discovery page layouts**\n- **lists — curated & algorithmic lists**\n- **leaderboard — room score boards**\n- **ai — game AI access**\n- **api — everything else**\n\n---\n\nThese specs are **descriptive, not enforced** — they document a protocol\nreverse-engineered from the game client (the only real consumer). They record\nobserved behaviour, not a designed contract, and the handlers are lenient: they\nparse bodies defensively rather than rejecting them. So a field marked required\nmeans \"the client always sends it\", not \"the server rejects it if absent\".\n\nThis applies to every service below; the individual specs don’t repeat it. Each\nservice also serves its own spec at `https://<service>.<domain>/openapi.json`."
+  },
+  "paths": {}
+}

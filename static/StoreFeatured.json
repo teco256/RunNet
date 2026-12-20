@@ -1,0 +1,74 @@
+[
+  {
+    "id": "RoomBanner_StoreFeatured",
+    "sectionType": 6,
+    "sectionSubType": "RoomBanner",
+    "source": "Store",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Banner\",\"numRows\":1}"
+  },
+  {
+    "id": "Inventions_Hot_StoreFeatured",
+    "sectionType": 2,
+    "sectionSubType": "Inventions_Hot",
+    "source": "Store",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Trending Creations\",\"numRows\":1}"
+  },
+  {
+    "id": "Store_HotItems_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_HotItems",
+    "source": "Store",
+    "sourceMetadata": "hotitem",
+    "displayMetadata": "{\"DisplayTitle\":\"Hot Items\",\"numRows\":1}"
+  },
+  {
+    "id": "Store_NewItems_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_NewItems",
+    "source": "Store",
+    "sourceMetadata": "newitem",
+    "displayMetadata": "{\"DisplayTitle\":\"New Items\",\"numRows\":1}"
+  },
+  {
+    "id": "Inventions_MySubscriptions_StoreFeatured",
+    "sectionType": 2,
+    "sectionSubType": "Inventions_MySubscriptions",
+    "source": "Store",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"My Subscriptions\",\"numRows\":1}"
+  },
+  {
+    "id": "Skus_RRPlus_StoreFeatured",
+    "sectionType": 10,
+    "sectionSubType": "Skus_RRPlus",
+    "source": "Store",
+    "sourceMetadata": "rrplusitem",
+    "displayMetadata": "{\"DisplayTitle\":\"RR+\",\"numRows\":1}"
+  },
+  {
+    "id": "Store_FiveStar_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_FiveStar",
+    "source": "Store",
+    "sourceMetadata": "fivestaritem",
+    "displayMetadata": "{\"DisplayTitle\":\"Five Star\",\"numRows\":1}"
+  },
+  {
+    "id": "Store_Skins_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_Skins",
+    "source": "Store",
+    "sourceMetadata": "skinsitem",
+    "displayMetadata": "{\"DisplayTitle\":\"Skins\",\"numRows\":1}"
+  },
+  {
+    "id": "Store_HairDye_StoreFeatured",
+    "sectionType": 4,
+    "sectionSubType": "Store_HairDye",
+    "source": "Store",
+    "sourceMetadata": "hairdyeitem",
+    "displayMetadata": "{\"DisplayTitle\":\"Hair Dye\",\"numRows\":1}"
+  }
+]

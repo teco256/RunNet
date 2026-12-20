@@ -1,0 +1,10 @@
+[
+  {
+    "id": "Store_Consumables_StoreConsumables",
+    "sectionType": 4,
+    "sectionSubType": "Store_Consumables",
+    "source": "Store",
+    "sourceMetadata": "ConsumablesItems",
+    "displayMetadata": "{\"DisplayTitle\":\"Consumables\",\"numRows\":2}"
+  }
+]

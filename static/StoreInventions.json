@@ -1,0 +1,26 @@
+[
+    {
+        "id": "Inventions_Hot_StoreInventions",
+        "sectionType": 2,
+        "sectionSubType": "Inventions_Hot",
+        "source": "Store",
+        "sourceMetadata": "",
+        "displayMetadata": "{\"DisplayTitle\":\"Trending Creations\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_NewItems_StoreInventions",
+        "sectionType": 4,
+        "sectionSubType": "Store_NewItems",
+        "source": "Store",
+        "sourceMetadata": "newitem",
+        "displayMetadata": "{\"DisplayTitle\":\"New Creations\",\"numRows\":1}"
+    },
+    {
+        "id": "Store_FeaturedCustom_StoreInventions",
+        "sectionType": 4,
+        "sectionSubType": "Store_FeaturedCustom",
+        "source": "Store",
+        "sourceMetadata": "itemsforyou",
+        "displayMetadata": "{\"DisplayTitle\":\"Recommended For You\",\"numRows\":1}"
+    }
+]

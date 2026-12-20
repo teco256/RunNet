@@ -1,0 +1,16 @@
+[Unit]
+Description=RecRun Go backend
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/backend-go
+Environment=PORT=80
+ExecStart=/root/backend-go/recrun
+Restart=always
+RestartSec=2
+MemoryMax=320M
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,162 @@
+[
+  {
+    "id": "Rooms_ForYou_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ForYou",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "foryou",
+    "displayMetadata": "{\"DisplayTitle\":\"Recommended For You\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_HotRooms_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_HotRooms",
+    "source": "Hot",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_HotRooms\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_New_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_New",
+    "source": "Hot",
+    "sourceMetadata": "new",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_New\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_RRO_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_RRO",
+    "source": "Hot",
+    "sourceMetadata": "rro",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_RRO\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_ContinuePlaying_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_ContinuePlaying",
+    "source": "Recent",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_ContinuePlaying\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_Rising_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Rising",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "rising",
+    "displayMetadata": "{\"DisplayTitle\":\"Rising Rooms\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_MyFavorites_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MyFavorites",
+    "source": "MyFavorites",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_MyFavorites\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_FriendsPlaying_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_FriendsPlaying",
+    "source": "FriendPresence",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_FriendsPlaying\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_TopEarning_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_TopEarning",
+    "source": "PlaylistById",
+    "sourceMetadata": "65380152",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_TopEarning\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_MySubscriptions_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_MySubscriptions",
+    "source": "MySubscriptions",
+    "sourceMetadata": "",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_MySubscriptions\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_EarnRoomCurrency_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_EarnRoomCurrency_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "earnroomcurrency_algo",
+    "displayMetadata": "{\"DisplayTitle\":\"Earn Room Currency\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_Roleplay_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Roleplay_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "roleplay_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Roleplay\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_Casual_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Casual_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "casual_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Casual\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_Horror_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Horror_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "horror_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Horror\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_Battle_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Battle_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "battle_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Battle\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_Explore_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Explore_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "explore_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Explore\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_Quests_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Quests_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "quests_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Quests\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_Hangout_AlgoEndpoint_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Hangout_AlgoEndpoint",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "hangout_algoendpoint",
+    "displayMetadata": "{\"DisplayTitle\":\"Hangout\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_InkShowcase_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_InkShowcase",
+    "source": "PlaylistById",
+    "sourceMetadata": "52548973",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_InkShowcase\",\"numRows\":1}"
+  },
+  {
+    "id": "Rooms_Featured_PlayMenuTabs",
+    "sectionType": 0,
+    "sectionSubType": "Rooms_Featured",
+    "source": "CarouselEndpoint",
+    "sourceMetadata": "featured",
+    "displayMetadata": "{\"DisplayTitle\":\"Rooms_Featured\",\"numRows\":1}"
+  }
+]

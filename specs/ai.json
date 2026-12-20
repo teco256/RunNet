@@ -1,0 +1,586 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "recflare ai",
+    "description": "The AI service for recflare, a private-server reimplementation of the Rec Room\nbackend. The client checks here before offering any of its AI features: Game AI in a\nroom, the Roomie assistant, and Maker AI’s usage meter.\n\nNo model runs behind this worker, so every answer is static — but they are not all\nrefusals, because the features fail at different points. Game AI is a server-side\nfeature this server cannot provide, so both its reads refuse. Roomie and Maker AI\nonly ask what the caller may SPEND, which nothing here meters, so those reads are\ngranted with a build-specific budget; conversation refuses on `POST /realtime-session/create`, the\none call whose real answer is a working credential rather than a description of one.\n\nThe refusals are 200s carrying `success: false`, which is the shape the client\nbranches on — the worker exists so the client gets a definite answer on the host its\nendpoints document names, instead of a failed request.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://ai.recflare.net",
+      "description": "Production"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An `access_token` from the auth worker’s `POST /connect/token`."
+      }
+    }
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getIndex",
+        "tags": [
+          "Service"
+        ],
+        "summary": "Health check",
+        "description": "Liveness probe for the ai worker. No auth.",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "service": {
+                      "type": "string",
+                      "const": "ai"
+                    },
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  },
+                  "required": [
+                    "service",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/gameai/user/access": {
+      "get": {
+        "operationId": "getGameaiUserAccess",
+        "tags": [
+          "Game AI",
+          "2025"
+        ],
+        "summary": "May the caller use Game AI here?",
+        "description": "Asked before the client offers any Game AI feature in a room. This server hosts no Game AI, so it always refuses — with a 200 carrying `success: false`, NOT an HTTP error: the client branches on the body, and an error status would read as a failed request rather than the “not available here” state this is. `AI.RoomDoesNotSupportGameAI` is the reason the client renders.  `roomId` is accepted and ignored — the answer is the same for every room, and the refusal is per-room by nature, so the client asks again for the next one. The token is still validated first, as the reference does.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "query",
+            "required": false,
+            "description": "The room the client is asking about. Ignored.",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Always a refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error_id": {
+                      "type": "string",
+                      "description": "Machine-readable reason, e.g. `AI.RoomDoesNotSupportGameAI`"
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "The message shown to the player"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error_id",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/gameai/room/{roomId}/spendsummary": {
+      "get": {
+        "operationId": "getGameaiRoomByRoomIdSpendsummary",
+        "tags": [
+          "Game AI",
+          "2025"
+        ],
+        "summary": "A room’s Game AI spend summary",
+        "description": "What a room has spent of its Game AI budget. Refused with the same 200-plus- `success: false` body as the access check, since a room that cannot use Game AI has no spend to summarise.  The body is NOT identical to the access check’s: it carries `value: null` where that one omits the key entirely. The access check answers a yes/no and has nothing to carry; this endpoint’s payload slot exists and is empty. Reproduced as the reference server sends it — don’t unify the two.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "description": "The room being asked about. Ignored.",
+            "schema": {
+              "type": "integer",
+              "example": 12345
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Always a refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error_id": {
+                      "type": "string",
+                      "description": "Machine-readable reason, e.g. `AI.RoomDoesNotSupportGameAI`"
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "The message shown to the player"
+                    },
+                    "value": {
+                      "type": "null",
+                      "description": "The spend summary. Null — there is no Game AI spend to report"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error_id",
+                    "error",
+                    "value"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/roomieai/user/access": {
+      "get": {
+        "operationId": "getRoomieaiUserAccess",
+        "tags": [
+          "Roomie AI",
+          "2025"
+        ],
+        "summary": "The caller’s Roomie AI energy budget",
+        "description": "The 20260323 build receives the recognized no-credit result and zero energy for its native companion mode. Its DTO has no recharge field. Older clients retain the full int32-max budget and null recharge time. No model session is created.  The envelope is `{ success, error_id, error, value }`, NOT the flat body the Game AI check answers with. The two are different shapes on purpose — don’t unify them.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Build-specific conversation access and companion fallback",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "error_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "MaxEnergyFromSubscriptions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Zero for the 2026 companion; int32 max for older builds",
+                          "example": 12345
+                        },
+                        "EnergyLeft": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Zero for the 2026 companion; int32 max for older builds",
+                          "example": 12345
+                        },
+                        "NextSubscriptionEnergyRechargeAt": {
+                          "description": "Null on older builds; omitted for the 2026 DTO",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "OutputAudioEnabled": {
+                          "type": "boolean",
+                          "description": "Whether Roomie may speak its replies"
+                        }
+                      },
+                      "required": [
+                        "MaxEnergyFromSubscriptions",
+                        "EnergyLeft",
+                        "OutputAudioEnabled"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error_id",
+                    "error",
+                    "value"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/roomieai/user/facts": {
+      "get": {
+        "operationId": "getRoomieaiUserFacts",
+        "tags": [
+          "Roomie AI",
+          "2025"
+        ],
+        "summary": "What Roomie knows about the caller",
+        "description": "The memory Roomie is primed with: `UserContext`, a prose profile written from past conversations, and `UserFacts`, the discrete `(Predicate, Object)` claims behind it — live, these are things the player told Roomie about themselves.  Both are empty here. Nothing on this server observes a conversation, so there is nothing to remember, and Roomie starts every session knowing nothing about who it is talking to. A flat body, like the Maker AI balances and unlike the access check above.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An empty profile — always",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "UserContext": {
+                      "type": "string",
+                      "description": "A prose profile Roomie is primed with. Empty"
+                    },
+                    "UserFacts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "Id": {
+                            "type": "string",
+                            "description": "GUID identifying the fact"
+                          },
+                          "CreatedAt": {
+                            "type": "string",
+                            "description": "When the fact was recorded"
+                          },
+                          "Emotion": {
+                            "type": "string",
+                            "description": "Sentiment attached to the fact, e.g. `neutral`"
+                          },
+                          "Predicate": {
+                            "type": "string",
+                            "description": "The relation, e.g. `identifies as`"
+                          },
+                          "Object": {
+                            "type": "string",
+                            "description": "The value the predicate points at"
+                          }
+                        },
+                        "required": [
+                          "Id",
+                          "CreatedAt",
+                          "Emotion",
+                          "Predicate",
+                          "Object"
+                        ]
+                      },
+                      "description": "The recorded facts. Always empty — nothing here observes the player"
+                    }
+                  },
+                  "required": [
+                    "UserContext",
+                    "UserFacts"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/makerai/user/access": {
+      "get": {
+        "operationId": "getMakeraiUserAccess",
+        "tags": [
+          "Maker AI",
+          "2025"
+        ],
+        "summary": "May the caller use Maker AI?",
+        "description": "Asked before the client offers Maker AI. Always granted — the gate is about entitlement, not capacity, and nothing here meters what Maker AI would cost.  The envelope carries PascalCase `Success`/`Error` next to a snake_case `error_id`, which matches neither neighbour on this worker. That mix is what the reference sends; it is not an inconsistency to clean up.  `roomInstanceSpecificCheck` (the client sends .NET’s `True`/`False`) is accepted and ignored: it asks whether the check is about the instance the player is standing in rather than the account, and the answer is the same either way. The token is still validated first.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomInstanceSpecificCheck",
+            "in": "query",
+            "required": false,
+            "description": "Whether to check the current room instance rather than the account. Ignored.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Always granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "Success": {
+                      "type": "boolean",
+                      "description": "Whether the caller may use Maker AI. Always true"
+                    },
+                    "Error": {
+                      "type": "null",
+                      "description": "The failure message. Null — the check always passes"
+                    },
+                    "error_id": {
+                      "type": "null",
+                      "description": "The failure code. Null — the check always passes"
+                    }
+                  },
+                  "required": [
+                    "Success",
+                    "Error",
+                    "error_id"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/makerai/user/balances": {
+      "get": {
+        "operationId": "getMakeraiUserBalances",
+        "tags": [
+          "Maker AI",
+          "2025"
+        ],
+        "summary": "The caller’s Maker AI usage balances",
+        "description": "What Maker AI has cost the caller. Live, these meter model usage in DOLLARS against a per-user ceiling and a separate RR+ allowance, and the client renders them as a usage bar with a status word.  Nothing here bills for model usage, so every figure is zero and both usage buckets report `Good` — an untouched allowance, not an exhausted one. The time bucket is `Empty` with `TimeExpiresAt` at `DateTime.MinValue`, this server selling no timed access for it to hold.  A flat body — no `{ success, error, value }` envelope, unlike the Roomie access check.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All zero — nothing is metered here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "UsageDollars": {
+                      "type": "number",
+                      "description": "Dollars of model usage spent this period. Always 0"
+                    },
+                    "UsersMaxUsageDollars": {
+                      "type": "number",
+                      "description": "The caller’s usage ceiling. Always 0"
+                    },
+                    "RRPlusUsageDollars": {
+                      "type": "number",
+                      "description": "Usage spent against the RR+ allowance. Always 0"
+                    },
+                    "UsersMaxRRPlusUsageDollars": {
+                      "type": "number",
+                      "description": "The RR+ allowance ceiling. Always 0"
+                    },
+                    "TimeBalanceStatus": {
+                      "type": "string",
+                      "description": "Time-balance bucket state, e.g. `Empty`"
+                    },
+                    "TimeExpiresAt": {
+                      "type": "string",
+                      "description": "When the time balance lapses. `DateTime.MinValue` — there is none"
+                    },
+                    "UsageBalanceStatus": {
+                      "type": "string",
+                      "description": "Usage-balance bucket state, e.g. `Good`"
+                    },
+                    "UsagePercent": {
+                      "type": "number",
+                      "description": "Share of the usage ceiling consumed. Always 0"
+                    },
+                    "RRPlusUsageBalanceStatus": {
+                      "type": "string",
+                      "description": "RR+ usage bucket state, e.g. `Good`"
+                    },
+                    "RRPlusUsagePercent": {
+                      "type": "number",
+                      "description": "Share of the RR+ allowance consumed. Always 0"
+                    }
+                  },
+                  "required": [
+                    "UsageDollars",
+                    "UsersMaxUsageDollars",
+                    "RRPlusUsageDollars",
+                    "UsersMaxRRPlusUsageDollars",
+                    "TimeBalanceStatus",
+                    "TimeExpiresAt",
+                    "UsageBalanceStatus",
+                    "UsagePercent",
+                    "RRPlusUsageBalanceStatus",
+                    "RRPlusUsagePercent"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    },
+    "/realtime-session/create": {
+      "post": {
+        "operationId": "postRealtimeSessionCreate",
+        "tags": [
+          "Roomie AI",
+          "2025"
+        ],
+        "summary": "Open a realtime AI session",
+        "description": "Posted when the player actually pulls out an assistant. Live, this mints a short- lived credential the CLIENT then uses to talk to the model provider directly, and answers with `{ SessionId, ClientSecret }` in `value`.  Refused here. This is the one endpoint on the worker whose answer is a working key rather than a description of one, so there is nothing static to serve — which is why the budget reads above grant everything and the refusal lands at this point instead: the client offers the feature, and the session it opens is what fails.  The refusal is still a 200 with `success: false`, and `error_id` is an EMPTY STRING rather than a code — the reference server sends no id for this one. `value` is null.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "Which assistant is being opened. Read for the log only — the answer is the same either way.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "AIType": {
+                    "description": "Which assistant the client is opening a session for, e.g. `Roomie`",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Always a refusal — no session is created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "The message shown to the player"
+                    },
+                    "error_id": {
+                      "type": "string",
+                      "description": "Empty — the reference server sends no code for this refusal"
+                    },
+                    "value": {
+                      "type": "null",
+                      "description": "The session credentials. Null: no session is created"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "error_id",
+                    "value"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer token (empty body)"
+          }
+        }
+      }
+    }
+  }
+}

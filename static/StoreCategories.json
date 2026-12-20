@@ -1,0 +1,34 @@
+[
+  {
+    "id": "StoreCategories_Featured_StoreCategories",
+    "sectionType": 4,
+    "sectionSubType": "StoreCategories_Featured",
+    "source": "StoreCategory",
+    "sourceMetadata": "StoreFeatured",
+    "displayMetadata": "{\"DisplayTitle\":\"Featured\",\"icon\":1}"
+  },
+  {
+    "id": "StoreCategories_Appearance_StoreCategories",
+    "sectionType": 4,
+    "sectionSubType": "StoreCategories_Appearance",
+    "source": "StoreCategory",
+    "sourceMetadata": "StoreClothing",
+    "displayMetadata": "{\"DisplayTitle\":\"Appearance\",\"icon\":2}"
+  },
+  {
+    "id": "StoreCategories_Inventions_StoreCategories",
+    "sectionType": 4,
+    "sectionSubType": "StoreCategories_Inventions",
+    "source": "StoreCategory",
+    "sourceMetadata": "StoreInventions",
+    "displayMetadata": "{\"DisplayTitle\":\"Inventions\",\"icon\":3}"
+  },
+  {
+    "id": "StoreCategories_Consumables_StoreCategories",
+    "sectionType": 4,
+    "sectionSubType": "StoreCategories_Consumables",
+    "source": "StoreCategory",
+    "sourceMetadata": "StoreConsumables",
+    "displayMetadata": "{\"DisplayTitle\":\"Consumables\",\"icon\":4}"
+  }
+]
