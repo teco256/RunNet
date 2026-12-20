@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto"
+	"crypto/md5"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha1"
@@ -12,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	_ "image/gif"
 	"image/jpeg"
 	"image/png"
@@ -806,8 +808,83 @@ func imgGetByKey(c *Ctx) {
 	c.Data(200, payload, contentType)
 }
 
+// imgIdenticonPNG renders a classic GitHub-style identicon for seed:
+// MD5(seed) supplies the foreground colour (first three bytes, inverted)
+// and the next fifteen hex digits decide the filled cells of a 5x5 grid
+// (even digit = filled), mirrored horizontally around the centre column.
+func imgIdenticonPNG(seed string, size int) []byte {
+	hash := md5.Sum([]byte(seed))
+	fg := color.NRGBA{R: 255 - hash[0], G: 255 - hash[1], B: 255 - hash[2], A: 255}
+	bg := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
+	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+	for i := 0; i < len(img.Pix); i += 4 {
+		img.Pix[i] = bg.R
+		img.Pix[i+1] = bg.G
+		img.Pix[i+2] = bg.B
+		img.Pix[i+3] = bg.A
+	}
+	nibble := func(i int) byte {
+		b := hash[i/2]
+		if i%2 == 0 {
+			return b >> 4
+		}
+		return b & 0x0f
+	}
+	for i := 0; i < 15; i++ {
+		if nibble(6+i)%2 != 0 {
+			continue
+		}
+		row, col := i/3, i%3
+		for _, cc := range []int{col, 4 - col} {
+			x0, x1 := cc*size/5, (cc+1)*size/5
+			y0, y1 := row*size/5, (row+1)*size/5
+			for y := y0; y < y1; y++ {
+				for x := x0; x < x1; x++ {
+					img.SetNRGBA(x, y, fg)
+				}
+			}
+		}
+	}
+	var buf bytes.Buffer
+	_ = png.Encode(&buf, img)
+	return buf.Bytes()
+}
+
+func imgGetIdenticon(c *Ctx) {
+	raw := c.Param("seed")
+	if strings.Contains(raw, "..") || strings.Contains(raw, "\\") {
+		c.Empty(400)
+		return
+	}
+	if !strings.HasSuffix(raw, ".png") {
+		c.Empty(404)
+		return
+	}
+	seed := strings.TrimSuffix(raw, ".png")
+	if seed == "" {
+		c.Empty(404)
+		return
+	}
+	size := 420
+	if q := c.Query("size"); q != "" {
+		if n, ok := imgParsePythonInt(q); ok && n >= 5 && n <= 2048 {
+			size = n
+		}
+	}
+	payload := imgIdenticonPNG(seed, size)
+	c.Header("Cache-Control", imgCacheControl)
+	etag := imgEtag(payload)
+	c.Header("ETag", etag)
+	if ifNoneMatch := c.R.Header.Get("If-None-Match"); ifNoneMatch != "" && imgEtagMatches(ifNoneMatch, etag) {
+		c.Empty(304)
+		return
+	}
+	c.Data(200, payload, "image/png")
+}
+
 func registerImg(r *Router) {
 	r.Get("/", imgGetIndex)
 	r.Get("/randimg", imgGetRandimg)
+	r.Get("/identicon/{seed:path}", imgGetIdenticon)
 	r.Get("/{key:path}", imgGetByKey)
 }
