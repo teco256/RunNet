@@ -8,6 +8,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math"
 	"mime/multipart"
@@ -1561,6 +1562,9 @@ func apiHGetApiRelationshipsMutualfriends(c *Ctx) {
 		profileImage := ""
 		if v := account["profileImage"]; Truthy(v) {
 			profileImage = AsStr(v)
+		}
+		if profileImage == "" || profileImage == "DefaultProfileImage.jpg" {
+			profileImage = fmt.Sprintf("identicon/%d.png", apiAsInt(key, 0))
 		}
 		mutual = append(mutual, Obj{
 			"AccountId":    apiAsInt(key, 0),

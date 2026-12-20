@@ -232,7 +232,7 @@ func authsvcDefaultAccount(accountID int) Obj {
 		"accountId":                accountID,
 		"username":                 "",
 		"displayName":              "",
-		"profileImage":             "",
+		"profileImage":             fmt.Sprintf("identicon/%d.png", accountID),
 		"bannerImage":              "",
 		"displayEmoji":             "",
 		"isJunior":                 false,

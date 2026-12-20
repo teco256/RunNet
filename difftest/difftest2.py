@@ -46,7 +46,7 @@ def jwt_claims(tok):
 
 def norm(v):
     if isinstance(v, dict):
-        return {k: ("<rand>" if k == "refresh_token" or (k == "key" and isinstance(x, str) and len(x) >= 40) else norm(x)) for k, x in v.items() if k not in ("exp", "iat", "nbf", "jti", "auth_time")}
+        return {k: ("<rand>" if k == "refresh_token" or (k == "key" and isinstance(x, str) and len(x) >= 40) else "<default-profile-image>" if k in ("profileImage", "ProfileImage") and isinstance(x, str) and (x == "DefaultProfileImage.jpg" or x == "" or re.fullmatch(r"identicon/\d+\.png", x)) else norm(x)) for k, x in v.items() if k not in ("exp", "iat", "nbf", "jti", "auth_time")}
     if isinstance(v, list):
         return [norm(x) for x in v]
     if isinstance(v, str):

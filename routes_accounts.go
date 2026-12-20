@@ -254,7 +254,7 @@ func accDefaultAccount(accountID int) Obj {
 		"accountId":                accountID,
 		"username":                 "",
 		"displayName":              "",
-		"profileImage":             "DefaultProfileImage.jpg",
+		"profileImage":             fmt.Sprintf("identicon/%d.png", accountID),
 		"bannerImage":              "",
 		"displayEmoji":             "",
 		"isJunior":                 false,
@@ -310,12 +310,22 @@ func accStoredAccounts() []Obj {
 	return accounts
 }
 
+// accProfileImage resolves the profile image to serve: accounts without a
+// custom image (unset, or the legacy DefaultProfileImage.jpg placeholder)
+// fall back to their identicon at /img/identicon/{accountId}.png.
+func accProfileImage(record Obj) string {
+	if v := accStrOrEmpty(record["profileImage"]); v != "" && v != "DefaultProfileImage.jpg" {
+		return v
+	}
+	return fmt.Sprintf("identicon/%d.png", AsInt(record["accountId"], 0))
+}
+
 func accPublicDTO(record Obj) Obj {
 	return Obj{
 		"accountId":        AsInt(record["accountId"], 0),
 		"username":         accStrOrEmpty(record["username"]),
 		"displayName":      accStrOrEmpty(record["displayName"]),
-		"profileImage":     accStrOrEmpty(record["profileImage"]),
+		"profileImage":     accProfileImage(record),
 		"bannerImage":      accStrOrEmpty(record["bannerImage"]),
 		"displayEmoji":     accStrOrEmpty(record["displayEmoji"]),
 		"isJunior":         Truthy(record["isJunior"]),
