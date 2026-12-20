@@ -1,149 +1,163 @@
-# RecRun backend (Go)
+# RunNet
 
-A complete rewrite of the RecRun game server from Python/FastAPI to Go
-(standard library only — zero dependencies). It serves the same API on the
-same routes with the same JSON shapes, status codes, storage layout and
-wire protocols as the Python implementation, in a single static binary.
+**A RecNet emulator with a built-in Tachyon server, written in Go.**
 
-The Python original lives in the sibling `../backend` repo. The two are
-interop-compatible in both directions:
+RunNet is the backend that powers [rec.run](https://rec.run), a revival of the 2025 Rec Room client. It speaks the same HTTP API, SignalR notification hub and voice/Tachyon transport that a patched Rec Room client expects, all from a single static binary with zero third-party dependencies.
 
-- **Data**: both read/write `data/<category>/<id>.json` records and plain
-  blob files identically (atomic temp-file writes). A data directory
-  written by one server is read unchanged by the other.
-- **Tokens**: HS256 JWTs are interchangeable — a token issued by the Python
-  server verifies on the Go server and vice versa (same `JWT_SECRET` env
-  var or the same persisted `data/auth/jwt_secret.json`).
-- **Passwords**: PBKDF2-HMAC-SHA256 hashes (200 000 iterations) are shared.
+- **Single binary.** Standard library only. `go build` and you're done.
+- **Full service coverage.** Accounts, Auth, API, Rooms, Matchmaking, Econ, Clubs, Chat, Lists, Storage, Images, CDN, Discovery, Leaderboards, Player Settings and more. Every service in the nameserver is routed, and unknown paths fall back to `{}` like the original.
+- **Built-in Tachyon server.** A UDP server on the same process handles the stock client's Tachyon handshake and relays Opus voice between players. No separate voice service to run.
+- **Built-in admin panel.** Manage accounts, rooms, moderation, the economy, clubs and more from your browser.
+- **Flat-file storage.** Records live as plain JSON in `data/`, written atomically. No database to install, and backups are just a tarball.
+- **Lightweight.** Roughly 26 MB of RAM idle and an 11 MB stripped binary.
 
-## Run
+> RunNet is a community preservation project. It is not affiliated with or endorsed by Rec Room Inc.
+
+---
+
+## Quick start
+
+You need [Go](https://go.dev/dl/) 1.23 or newer.
 
 ```sh
+git clone https://code.recuni.org/rec.run/RunNet
+cd RunNet
 go build -ldflags="-s -w" -o recrun .
-./recrun            # listens on :8000 (PORT/HOST env override)
+./recrun
 ```
 
-Run it from the repo root: `static/` (bundled assets) and `data/` (runtime
-state, created on demand) are resolved relative to the working directory,
-falling back to the executable's directory. `BASE_DIR` env overrides both.
+The server listens on port `8000` by default. Run it from the repo root (or a deployment folder containing `static/`): bundled assets are loaded from `static/` and runtime state is written to `data/`, both relative to the working directory.
 
-Built-in RecFlare rooms are seeded from `static/rooms/` +
-`static/room_subrooms/` on first start, exactly as in Python. The periodic
-12-hour `data/` tar.gz archive (in `archives/`, `ARCHIVE_KEEP` env) runs at
-startup and every 12 h after.
+The full walkthrough, including HTTPS, Photon and voice setup, is in **[DEPLOYING.md](DEPLOYING.md)**.
 
-Local config with credentials — `static/discord.json` (webhook URL) and
-`static/photon.json` (Photon app ids) — is gitignored; copy the
-corresponding `static/*.example.json` template, or use the
-`PHOTON_REALTIME_APP_ID` / `PHOTON_VOICE_APP_ID` / `PHOTON_CHAT_APP_ID` /
-`PHOTON_REGION` env vars for Photon. Both files are read per-request and
-are optional (safe empty defaults when absent). Voice is configured the
-same way in `static/voice.json` (copy `static/voice.example.json`): it
-controls the UDP voice media server started alongside HTTP; absent or
-`enabled: false` disables it, and `/player/connection-info` then hands
-out empty `voiceConnectionInfo`/`voiceServerId`. `publicHost` must be
-an IP literal (e.g. the VPS IPv4): stock clients `IPAddress.Parse` it
-and reject hostnames, failing room load with `FailedToConnectToVoice`.
-`logPackets: true` logs every received voice packet for protocol
-debugging.
+---
 
-Environment variables (same names/defaults as Python): `PORT` (8000),
-`HOST`, `JWT_SECRET`, `ARCHIVE_KEEP`, `R2_BASE_URL`, `IMG_SIGNING_ENABLED`,
-`IMG_SIGNING_KEY`, `ADMIN_SESSION_HOURS`, `PUBLIC_SITE_URL`,
-`UPLOAD_MAX_BYTES`, `PHOTON_*`, plus the per-feature vars the
-handlers read. See the Python sources for the full list; the Go code reads
-the same names at the same sites.
+## Configuration
 
-## Layout
+Config lives in JSON files under `static/`. Files that hold credentials are gitignored, so copy the `.example.json` template to the real name and edit it.
 
-Single `package main` at the repo root (~40 000 lines):
+| File | Required | Purpose |
+|---|---|---|
+| `static/nameserver.json` | **Yes** | Set `baseUrl` to your server's public HTTPS URL. This is how the client discovers every service. |
+| `static/photon.json` | Yes, for multiplayer | Your Photon app IDs. Copy from `photon.example.json`. |
+| `static/voice.json` | Only for voice chat | Tachyon / voice server settings. Copy from `voice.example.json`. |
+| `static/admin.json` | Only for the admin panel | Lists the account IDs allowed to log in to `/admin`. |
+| `static/discord.json` | No | Discord webhook integration. Copy from `discord.example.json`. |
 
-| File(s) | Python origin |
-|---|---|
-| `main.go`, `router.go`, `routes_register.go` | `main.py` (CORS, trailing-slash equivalence, 500 handler, catch-all `{}` fallback, mount order) |
-| `storage.go`, `helpers.go` | `storage.py`, shared conversion/time helpers |
-| `auth.go`, `websocket.go`, `notifications.go` | `auth_utils.py`, SignalR hub plumbing |
-| `constants.go`, `progression.go`, `profanity.go`, `dormnames.go` | same-named modules |
-| `challengerotation.go`, `storecatalog.go`, `pyrandom.go` | weekly challenges + store catalog; `pyrandom.go` reproduces CPython's `random.Random` bit-for-bit so seeded draws match |
-| `roomseeds.go`, `roomdowngrade.go`, `roomimport.go`, `dataarchive.go` | room seeding, protobuf scene downgrade, RecFlare/file import, backups |
-| `routes_<service>.go` | one file per Python router in `routes/` (`api.py` split into `routes_api1/2/3.go`, `econ.py` into `routes_econ1/2.go`, `rooms.py` into `routes_rooms.go` + `routes_rooms2.go`) |
-| `static/`, `specs/` | bundled assets and OpenAPI specs, copied unchanged |
-| `difftest/` | differential test harness vs the Python server (see below) |
+**HTTPS is required.** Rec Room refuses plain HTTP, so put RunNet behind a reverse proxy with a valid certificate, or terminate TLS in front of it.
 
-## Verified parity
+### Photon
 
-`difftest/` contains the harness used to verify this port: it runs the
-Python server (uvicorn, port 18001) and the Go server (port 18002) on
-identical copies of a data snapshot with a shared `JWT_SECRET`, then plays
-identical request sequences at both and compares status + body (volatile
-values — timestamps, UUIDs, JWTs, random usernames/nonces — normalized).
+Set your app IDs in `photon.json`, or use environment variables instead:
 
-Results on the final build:
+`PHOTON_REALTIME_APP_ID`, `PHOTON_VOICE_APP_ID`, `PHOTON_CHAT_APP_ID`, `PHOTON_REGION`
 
-- `difftest.py` — unauthenticated core reads: **40/40**
-- `difftest2.py` — authenticated flows (auth grants incl. refresh-token
-  rotation/reuse, accounts, progression/gifts, social, chat, clubs,
-  rooms+matchmaking, econ, admin/settings/AI): **127/127**
-- `difftest3.py unauth` — every GET route in the Python sources: **324/324**
-- `difftest3.py auth` — every GET route authenticated: **324/324**
-- `difftest4.py` — every non-GET route with an empty body: **328/328**
-- `difftest5.py` — SignalR websocket flow incl. live notification delivery,
-  admin token login + byte-identical dashboard, `/import/files` room import
-  with byte-identical scene-downgrade output, storage upload, image
-  range/ETag/transform (500+ status/body comparisons, 0 failures)
+Photon hosts and ports are configured in your **client patch**, not on the server.
 
-Also verified: Python-issued ↔ Go-issued JWT cross-verification, and the
-Python server reading a Go-written data directory unchanged.
+### Tachyon and voice
 
-To reproduce: build the binary to `/tmp/opencode/recrun`, prepare a Python
-venv with `requirements.txt` + `httpx` + `python-multipart` at
-`/tmp/opencode/pyvenv`, then:
+The Tachyon server shares one UDP port with RunNet's voice relay. It is controlled by `static/voice.json`:
+
+```json
+{
+  "enabled": true,
+  "listenHost": "0.0.0.0",
+  "udpPort": 5055,
+  "publicHost": "203.0.113.10",
+  "serverName": "runnet-voice-1",
+  "cluster": "local",
+  "idleTimeoutSeconds": 30,
+  "maxPeersPerRoom": 32,
+  "logPackets": false
+}
+```
+
+- **`publicHost` must be a raw IP address**, not a hostname. The stock client calls `IPAddress.Parse` on it and fails room load with `FailedToConnectToVoice` otherwise.
+- Open `udpPort` (default `5055`) in your firewall.
+- If the file is absent or `enabled` is `false`, the voice server is off and `/player/connection-info` hands out empty voice connection info.
+- Set `logPackets` to `true` to log every received voice packet when debugging the protocol.
+
+**How it works:** the server never decodes audio. Clients send Opus frames tagged with a room, and RunNet stamps the sender's identity on and forwards the bytes to everyone else in that room. Authentication uses the player's normal login JWT. The same port also answers the stock client's LiteNetLib-based Tachyon handshake so room loading can proceed.
+
+### Environment variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `8000` | HTTP listen port |
+| `HOST` | all interfaces | HTTP listen address |
+| `BASE_DIR` | working dir | Overrides where `static/` and `data/` are resolved |
+| `JWT_SECRET` | generated | HS256 signing secret. If unset, one is created and persisted in `data/auth/jwt_secret.json`. |
+| `ARCHIVE_KEEP` | | How many automatic backups to keep |
+| `IMG_SIGNING_KEY` | | Key for signed image URLs |
+| `GAME_VERSION` | | Game version override |
+| `MAX_NOTIFICATIONS_PER_PLAYER` | | Cap on stored notifications per player |
+| `PHOTON_*` | | See [Photon](#photon) |
+
+---
+
+## Running in production
+
+A systemd unit is provided in [`deploy/recrun.service`](deploy/recrun.service). Adjust `WorkingDirectory` and `ExecStart` to wherever you put the binary:
 
 ```sh
-bash difftest/restart.sh   # fresh identical snapshots, both servers up
-python3 difftest/difftest2.py
+sudo cp deploy/recrun.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now recrun
 ```
 
-## Size
+Your deployment folder only needs the binary and the `static/` directory:
 
-| | Python (uvicorn) | Go |
-|---|---|---|
-| Idle RSS | ~82 MB | ~26 MB |
-| Install | CPython + venv (FastAPI, Uvicorn, Pillow, cryptography, websockets, …) | one static binary, 11 MB stripped, no dependencies |
+```
+RunNet/
+├── recrun
+├── static/
+│   ├── nameserver.json
+│   ├── photon.json
+│   ├── voice.json      (optional)
+│   └── ...
+└── data/               (created on first run)
+```
 
-## Known deviations
+### Data and backups
 
-Deliberate or unavoidable, all JSON-semantic unless noted:
+- Runtime state is stored under `data/<category>/<id>.json`, with uploads as plain blob files. Writes are atomic (temp file, fsync, rename).
+- On startup and every 12 hours, `data/` is archived to a `.tar.gz` in `archives/`. Use `ARCHIVE_KEEP` to control retention.
+- Built-in rooms are seeded from `static/rooms/` and `static/room_subrooms/` on first start.
 
-- `/openapi.json` and `/docs` are not served (the catch-all answers `{}`
-  like any unknown path). Game clients never call them.
-- JSON object key order follows Go map encoding (sorted) instead of
-  Python dict insertion order; response/file *content* is otherwise equal.
-  A few embedded JSON-in-string payloads (e.g. challenge `Config`) are
-  emitted with structs to stay byte-identical.
-- Integral floats serialize as `0` instead of Python's `0.0` (JSON-equal).
-- Image transforms (resize/crop) use a Go Lanczos-3 resampler and Go's
-  PNG/JPEG encoders: pixels match Pillow closely (mean channel error
-  < 0.3/255 on the tested transform) but encoded bytes differ. WebP/BMP/
-  TIFF sources cannot be decoded by the stdlib and are served untransformed
-  (the same fallback Python uses when Pillow fails).
-- Python `int()` accepts unicode digits and underscores; the Go parsers
-  accept ASCII forms (the realistic client inputs are unaffected).
-- Log formatting (`[unimplemented]`/`[exception]` dumps) mirrors the
-  Python lines but header maps/stack traces are Go-formatted.
-- New-account usernames are generated from word lists
-  (`RecrunPlayer1234`, `PixelRunnerPrime482`, … — see
-  `RandomUsernameCandidate` in `helpers.go`) instead of Python's
-  `user1234567890` shape. The uniqueness check against stored accounts
-  is unchanged.
+---
 
-## Development notes
+## Admin panel
 
-`docs/PORTING.md` is the helper-API contract the port was written against
-(Ctx/router/storage/conversion semantics) — read it before changing route
-code. Python helper naming maps to Go as `<prefix><CamelCase>` per module
-(e.g. `roomsDto`, `econTokenBalance`, `apiBearerClaims`).
+Browse to `/admin/` on your server. Sections include Dashboard, Accounts, Rooms, Moderation, Economy, Live, Clubs, AI, Data, Audit and Config.
 
-The Python-only developer scripts in the original repo (`scripts/verify_*`,
-repair/import helpers) were **not** ported: they are in-process TestClient
-tools, not part of the server. Their scenarios are covered by `difftest/`.
+Only accounts listed in `static/admin.json` can sign in.
+
+---
+
+## Project layout
+
+Everything is one `package main` at the repo root.
+
+| Path | What's in it |
+|---|---|
+| `main.go`, `router.go`, `routes_register.go` | Startup, routing, CORS, mount order, catch-all fallback |
+| `routes_<service>.go` | One file per service (auth, accounts, rooms, match, econ, clubs, chat, lists, storage, img, cdn, admin, ...) |
+| `voice.go`, `netcode.go` | Tachyon handshake and the UDP voice relay |
+| `websocket.go`, `notifications.go` | SignalR notification hub |
+| `storage.go`, `dataarchive.go` | Flat-file storage and backups |
+| `auth.go` | JWTs and password hashing |
+| `roomseeds.go`, `roomimport.go`, `roomdowngrade.go` | Built-in rooms, room import, scene downgrade |
+| `static/` | Bundled game data: rooms, store catalogs, configs, images, nameserver |
+| `specs/` | OpenAPI specs from [RecFlare](https://recflare.net/docs) |
+| `deploy/` | systemd unit |
+
+---
+
+## Credits
+
+- API specs from [RecFlare](https://recflare.net/docs).
+- If you use RunNet for your own revival, **please give credit.**
+
+## License
+
+RunNet is released under the **GNU General Public License v3.0**. See [LICENSE](LICENSE) for the full text.
