@@ -813,10 +813,14 @@ func imgGetByKey(c *Ctx) {
 // and the next fifteen hex digits decide the filled cells of a 5x5 grid
 // (even digit = filled), mirrored horizontally around the centre column.
 func imgIdenticonPNG(seed string, size int) []byte {
+	return imgIdenticonPNGSize(seed, size, size)
+}
+
+func imgIdenticonPNGSize(seed string, width, height int) []byte {
 	hash := md5.Sum([]byte(seed))
 	fg := color.NRGBA{R: 255 - hash[0], G: 255 - hash[1], B: 255 - hash[2], A: 255}
 	bg := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	for i := 0; i < len(img.Pix); i += 4 {
 		img.Pix[i] = bg.R
 		img.Pix[i+1] = bg.G
@@ -836,8 +840,8 @@ func imgIdenticonPNG(seed string, size int) []byte {
 		}
 		row, col := i/3, i%3
 		for _, cc := range []int{col, 4 - col} {
-			x0, x1 := cc*size/5, (cc+1)*size/5
-			y0, y1 := row*size/5, (row+1)*size/5
+			x0, x1 := cc*width/5, (cc+1)*width/5
+			y0, y1 := row*height/5, (row+1)*height/5
 			for y := y0; y < y1; y++ {
 				for x := x0; x < x1; x++ {
 					img.SetNRGBA(x, y, fg)
@@ -865,13 +869,38 @@ func imgGetIdenticon(c *Ctx) {
 		c.Empty(404)
 		return
 	}
-	size := 420
+	// Clients request profile images at an exact size (?width=512):
+	// honour width/height like the img service's transform does, with
+	// ?size= as a square shorthand. Invalid values fall back to 420.
+	width, height := 420, 420
 	if q := c.Query("size"); q != "" {
 		if n, ok := imgParsePythonInt(q); ok && n >= 5 && n <= 2048 {
-			size = n
+			width, height = n, n
 		}
 	}
-	payload := imgIdenticonPNG(seed, size)
+	if q := c.Query("width"); q != "" {
+		if n, ok := imgParsePythonInt(q); ok && n >= 5 && n <= 2048 {
+			width = n
+			if c.Query("height") == "" {
+				height = n
+			}
+		}
+	}
+	if q := c.Query("height"); q != "" {
+		if n, ok := imgParsePythonInt(q); ok && n >= 5 && n <= 2048 {
+			height = n
+			if c.Query("width") == "" && c.Query("size") == "" {
+				width = n
+			}
+		}
+	}
+	ua := c.R.Header.Get("User-Agent")
+	if len(ua) > 80 {
+		ua = ua[:80]
+	}
+	fmt.Printf("[identicon] %s seed=%q %dx%d sig=%q if-none-match=%q ua=%q\n",
+		c.R.Method, seed, width, height, c.Query("sig"), c.R.Header.Get("If-None-Match"), ua)
+	payload := imgIdenticonPNGSize(seed, width, height)
 	c.Header("Cache-Control", imgCacheControl)
 	// Mirror imgGetByKey: clients fetching profile/avatar images with
 	// ?sig=p1 expect a Content-Signature header (placeholder when no

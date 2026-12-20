@@ -76,6 +76,36 @@ func TestIdenticonContentSignature(t *testing.T) {
 	}
 }
 
+// Clients request profile images at exact sizes (?width=512); the
+// handler must generate at the requested dimensions.
+func TestIdenticonWidthHeightParams(t *testing.T) {
+	cases := []struct {
+		query string
+		w, h  int
+	}{
+		{"width=512", 512, 512},
+		{"width=200&height=100", 200, 100},
+		{"height=256", 256, 256},
+		{"size=100", 100, 100},
+		{"width=bogus", 420, 420},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest("GET", "/img/identicon/9.png?"+tc.query, nil)
+		rec := httptest.NewRecorder()
+		imgGetIdenticon(&Ctx{W: rec, R: req, Params: map[string]string{"seed": "9.png"}})
+		if rec.Code != 200 {
+			t.Fatalf("%s: status = %d, want 200", tc.query, rec.Code)
+		}
+		decoded, err := png.Decode(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil {
+			t.Fatalf("%s: decode: %v", tc.query, err)
+		}
+		if decoded.Bounds().Dx() != tc.w || decoded.Bounds().Dy() != tc.h {
+			t.Fatalf("%s: bounds = %v, want %dx%d", tc.query, decoded.Bounds(), tc.w, tc.h)
+		}
+	}
+}
+
 func TestIdenticonSize(t *testing.T) {
 	out := imgIdenticonPNG("seed", 420)
 	decoded, err := png.Decode(bytes.NewReader(out))
