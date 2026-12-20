@@ -40,11 +40,15 @@ package main
 // The same UDP port also answers the stock client's Tachyon handshake
 // (LiteNetLib ConnectRequest -> ConnectAccept, plaintext mode trailer
 // 0x11; see handleTachyon). Tachyon/Netcode/Dissonance auth is
-// intentionally accept-anyone: no JWT or token is checked on the UDP
-// path at any layer (login JWTs only gate the HTTP API and the custom
-// protocol above), and accepting the handshake is what lets room load
-// proceed. Packets are discriminated by the 0x11 trailer plus the
-// LiteNetLib property byte and Syn magic (u32 == 13 at offset 1).
+// accept-anyone FOR NOW: no JWT or token is checked on the UDP path at
+// any layer (login JWTs only gate the HTTP API and the custom protocol
+// above), and accepting the handshake is what lets room load proceed.
+// This is temporary until proper Tachyon authentication is figured out
+// (the real encrypted path needs the server private key matching the
+// public key hard-coded in the client, or a patched client); until
+// then anyone who can reach the UDP port can join voice under any
+// claimed identity. Packets are discriminated by the 0x11 trailer plus
+// the LiteNetLib property byte and Syn magic (u32 == 13 at offset 1).
 //
 // Configuration comes from static/voice.json (see voice.example.json).
 // Absent or enabled:false means no voice server; connection-info then
