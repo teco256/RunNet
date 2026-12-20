@@ -1,0 +1,218 @@
+package main
+
+import (
+	"encoding/binary"
+	"net"
+	"strconv"
+	"testing"
+	"time"
+)
+
+func voiceTestToken(playerID int) string {
+	return EncodeJWT(Obj{
+		"sub": strconv.Itoa(playerID),
+		"exp": time.Now().Unix() + 3600,
+	})
+}
+
+func voiceDial(t *testing.T, addr *net.UDPAddr) *net.UDPConn {
+	t.Helper()
+	conn, err := net.DialUDP("udp", nil, addr)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	return conn
+}
+
+func voiceHello(t *testing.T, conn *net.UDPConn, token, room string) (sessionID uint32, playerID uint64) {
+	t.Helper()
+	packet := []byte{voicePktHello}
+	var lenBuf [2]byte
+	binary.LittleEndian.PutUint16(lenBuf[:], uint16(len(token)))
+	packet = append(packet, lenBuf[:]...)
+	packet = append(packet, token...)
+	binary.LittleEndian.PutUint16(lenBuf[:], uint16(len(room)))
+	packet = append(packet, lenBuf[:]...)
+	packet = append(packet, room...)
+
+	if _, err := conn.Write(packet); err != nil {
+		t.Fatalf("write hello: %v", err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buf := make([]byte, 4096)
+	n, err := conn.Read(buf)
+	if err != nil {
+		t.Fatalf("read hello-ack: %v", err)
+	}
+	if n < 13 || buf[0] != voicePktHelloAck {
+		t.Fatalf("unexpected hello reply: %v", buf[:n])
+	}
+	return binary.LittleEndian.Uint32(buf[1:]), binary.LittleEndian.Uint64(buf[5:])
+}
+
+func voiceSend(t *testing.T, conn *net.UDPConn, sessionID, seq uint32, payload []byte) {
+	t.Helper()
+	packet := make([]byte, 9, 9+len(payload))
+	packet[0] = voicePktVoice
+	binary.LittleEndian.PutUint32(packet[1:], sessionID)
+	binary.LittleEndian.PutUint32(packet[5:], seq)
+	packet = append(packet, payload...)
+	if _, err := conn.Write(packet); err != nil {
+		t.Fatalf("write voice: %v", err)
+	}
+}
+
+func voiceExpectNone(t *testing.T, conn *net.UDPConn, what string) {
+	t.Helper()
+	_ = conn.SetReadDeadline(time.Now().Add(250 * time.Millisecond))
+	buf := make([]byte, 4096)
+	n, err := conn.Read(buf)
+	if err == nil {
+		t.Fatalf("expected no packet (%s), got %d bytes: %v", what, n, buf[:n])
+	}
+}
+
+func startVoiceTestServer(t *testing.T) *voiceServer {
+	t.Helper()
+	srv, err := startVoiceServer(voiceConfig{
+		Enabled:            true,
+		ListenHost:         "127.0.0.1",
+		UDPPort:            0, // ephemeral
+		ServerName:         "test-voice",
+		IdleTimeoutSeconds: 30,
+		MaxPacketBytes:     4096,
+		MaxPeersPerRoom:    32,
+	})
+	if err != nil {
+		t.Fatalf("startVoiceServer: %v", err)
+	}
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestVoiceForwardsBetweenRoomPeers(t *testing.T) {
+	srv := startVoiceTestServer(t)
+	addr := srv.addr
+
+	alice := voiceDial(t, addr)
+	bob := voiceDial(t, addr)
+
+	sessA, playerA := voiceHello(t, alice, voiceTestToken(1001), "instance:42")
+	if playerA != 1001 {
+		t.Fatalf("alice player id = %d, want 1001", playerA)
+	}
+	sessB, _ := voiceHello(t, bob, voiceTestToken(1002), "instance:42")
+	if sessA == sessB {
+		t.Fatalf("sessions collided: %d", sessA)
+	}
+	if got := srv.voicePeerCount(); got != 2 {
+		t.Fatalf("peer count = %d, want 2", got)
+	}
+
+	// Alice speaks; Bob receives stamped with her identity, Alice does not.
+	voiceSend(t, alice, sessA, 7, []byte("opus-frame-bytes"))
+	_ = bob.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buf := make([]byte, 4096)
+	n, err := bob.Read(buf)
+	if err != nil {
+		t.Fatalf("bob read voice: %v", err)
+	}
+	if n < 17 || buf[0] != voicePktVoice {
+		t.Fatalf("bob got malformed packet: %v", buf[:n])
+	}
+	if got := binary.LittleEndian.Uint32(buf[1:]); got != sessA {
+		t.Fatalf("sender session = %d, want %d", got, sessA)
+	}
+	if got := binary.LittleEndian.Uint64(buf[5:]); got != 1001 {
+		t.Fatalf("sender player = %d, want 1001", got)
+	}
+	if got := binary.LittleEndian.Uint32(buf[13:]); got != 7 {
+		t.Fatalf("seq = %d, want 7", got)
+	}
+	if got := string(buf[17:n]); got != "opus-frame-bytes" {
+		t.Fatalf("payload = %q", got)
+	}
+	voiceExpectNone(t, alice, "sender must not receive own voice")
+
+	// Different room: Carol in instance:43 hears nothing from Alice.
+	carol := voiceDial(t, addr)
+	sessC, _ := voiceHello(t, carol, voiceTestToken(1003), "instance:43")
+	_ = sessC
+	voiceSend(t, alice, sessA, 8, []byte("more-opus"))
+	voiceExpectNone(t, carol, "different room must not receive voice")
+	// Bob (same room) does receive that second packet; drain it so the
+	// pong read below isn't reading queued voice.
+	_ = bob.SetReadDeadline(time.Now().Add(2 * time.Second))
+	n, err = bob.Read(buf)
+	if err != nil {
+		t.Fatalf("bob read second voice: %v", err)
+	}
+	if n < 17 || string(buf[17:n]) != "more-opus" {
+		t.Fatalf("bob second voice payload = %q", buf[17:n])
+	}
+
+	// Ping/pong keeps the session alive.
+	ping := []byte{voicePktPing, 0, 0, 0, 0}
+	binary.LittleEndian.PutUint32(ping[1:], sessB)
+	if _, err := bob.Write(ping); err != nil {
+		t.Fatalf("write ping: %v", err)
+	}
+	_ = bob.SetReadDeadline(time.Now().Add(2 * time.Second))
+	n, err = bob.Read(buf)
+	if err != nil {
+		t.Fatalf("read pong: %v", err)
+	}
+	if n < 13 || buf[0] != voicePktPong || binary.LittleEndian.Uint32(buf[1:]) != sessB {
+		t.Fatalf("bad pong: %v", buf[:n])
+	}
+}
+
+func TestVoiceRejectsBadTokenAndUnknownSession(t *testing.T) {
+	srv := startVoiceTestServer(t)
+	addr := srv.addr
+
+	// Bad token: hello is rejected (error packet or silence, never a session).
+	mallory := voiceDial(t, addr)
+	packet := []byte{voicePktHello}
+	var lenBuf [2]byte
+	binary.LittleEndian.PutUint16(lenBuf[:], uint16(len("not-a-jwt")))
+	packet = append(packet, lenBuf[:]...)
+	packet = append(packet, "not-a-jwt"...)
+	binary.LittleEndian.PutUint16(lenBuf[:], uint16(len("instance:42")))
+	packet = append(packet, lenBuf[:]...)
+	packet = append(packet, "instance:42"...)
+	if _, err := mallory.Write(packet); err != nil {
+		t.Fatalf("write bad hello: %v", err)
+	}
+	_ = mallory.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	badBuf := make([]byte, 4096)
+	n, err := mallory.Read(badBuf)
+	if err == nil && badBuf[0] == voicePktHelloAck {
+		t.Fatalf("bad token got a session: %v", badBuf[:n])
+	}
+	if got := srv.voicePeerCount(); got != 0 {
+		t.Fatalf("peer count after bad hello = %d, want 0", got)
+	}
+
+	// Voice from an address with no session (or wrong session id) is dropped.
+	alice := voiceDial(t, addr)
+	sessA, _ := voiceHello(t, alice, voiceTestToken(1001), "instance:42")
+	bob := voiceDial(t, addr)
+	sessB, _ := voiceHello(t, bob, voiceTestToken(1002), "instance:42")
+
+	voiceSend(t, bob, sessA+999, 1, []byte("forged")) // wrong session for bob's addr
+	voiceExpectNone(t, alice, "wrong-session voice must be dropped")
+
+	// Correct session from Bob does go through.
+	voiceSend(t, bob, sessB, 2, []byte("legit"))
+	_ = alice.SetReadDeadline(time.Now().Add(2 * time.Second))
+	rx := make([]byte, 4096)
+	n, err = alice.Read(rx)
+	if err != nil {
+		t.Fatalf("alice read legit voice: %v", err)
+	}
+	if n < 17 || string(rx[17:n]) != "legit" {
+		t.Fatalf("unexpected payload: %v", rx[:n])
+	}
+}

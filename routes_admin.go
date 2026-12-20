@@ -2362,6 +2362,7 @@ func adminGetConfig(c *Ctx) {
 		"<h3>Static files</h3>" +
 		adminTable([]string{"File", "Contents"}, [][]any{
 			{"photon.json", adminJSONBlock(adminStaticJSON("photon.json"))},
+			{"voice.json", adminJSONBlock(adminStaticJSON("voice.json"))},
 			{"versions.json", adminJSONBlock(adminStaticJSON("versions.json"))},
 		})
 	adminPage(c, "Configuration", body, session)

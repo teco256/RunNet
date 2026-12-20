@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "listenHost": "0.0.0.0",
+  "udpPort": 5055,
+  "publicHost": "127.0.0.1",
+  "serverName": "runnet-voice-1",
+  "cluster": "local",
+  "version": "1",
+  "idleTimeoutSeconds": 30,
+  "maxPacketBytes": 4096,
+  "maxPeersPerRoom": 32
+}

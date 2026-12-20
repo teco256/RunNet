@@ -1888,6 +1888,7 @@ func matchGetPlayerConnectionInfo(c *Ctx) {
 	}
 	token := matchEncodeToken(accountID, claimsObj)
 	photon := matchPhotonConfig()
+	voiceAddress, voiceServerID := voiceAdvertisedAddress()
 	c.OK(Obj{
 		"success": true,
 		"value": Obj{
@@ -1897,8 +1898,8 @@ func matchGetPlayerConnectionInfo(c *Ctx) {
 			"photonChatAppId":     photon["photonChatAppId"],
 			"photonRegion":        region,
 			"photonRoomId":        photonRoom,
-			"voiceConnectionInfo": "",
-			"voiceServerId":       "",
+			"voiceConnectionInfo": voiceAddress,
+			"voiceServerId":       voiceServerID,
 			"experiments": Obj{
 				"networkTransformSyncInterval":           0.05,
 				"shouldUseUnreliableOnChange":            true,

@@ -3921,7 +3921,7 @@
           "Presence"
         ],
         "summary": "Photon connection info",
-        "description": "The realtime (Photon) credentials the caller should connect with, in a `{ success, value, error }` envelope: a freshly minted `photonAuthToken`, the Photon application ids, and the `photonRoomId` of the instance the caller is in (from their presence, falling back to the `roomInstanceId` query param). The voice fields (`voiceConnectionInfo`, `voiceServerId`) are always empty: no voice server is configured.",
+        "description": "The realtime (Photon) credentials the caller should connect with, in a `{ success, value, error }` envelope: a freshly minted `photonAuthToken`, the Photon application ids, and the `photonRoomId` of the instance the caller is in (from their presence, falling back to the `roomInstanceId` query param). The voice fields (`voiceConnectionInfo`, `voiceServerId`) name the configured voice server (`static/voice.json`): its public host:port and serverName, both empty when voice is disabled.",
         "security": [
           {
             "bearerAuth": []
@@ -3979,11 +3979,11 @@
                         },
                         "voiceConnectionInfo": {
                           "type": "string",
-                          "description": "Always empty (no voice server is configured)"
+                          "description": "Public host:port of the configured voice server (`static/voice.json`); empty when voice is disabled"
                         },
                         "voiceServerId": {
                           "type": "string",
-                          "description": "Always empty (no voice server is configured)"
+                          "description": "ServerName of the configured voice server; empty when voice is disabled"
                         },
                         "experiments": {
                           "type": "object",

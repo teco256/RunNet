@@ -29,6 +29,20 @@ func main() {
 	defer stop()
 	go StartArchiveLoop(ctx)
 
+	// Voice media server (static/voice.json; absent or enabled:false = off).
+	if voiceCfg, present, err := loadVoiceConfig(); err != nil {
+		fmt.Fprintf(os.Stderr, "voice config error: %v (voice disabled)\n", err)
+	} else if present && voiceCfg.Enabled {
+		srv, err := startVoiceServer(voiceCfg)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "voice server error:", err)
+			os.Exit(1)
+		}
+		voiceSrv = srv
+		defer voiceSrv.Close()
+		fmt.Printf("voice server listening on %s (%s, cluster %s)\n", voiceSrv.addr, voiceCfg.ServerName, voiceCfg.Cluster)
+	}
+
 	router := NewRouter()
 	registerAll(router)
 
