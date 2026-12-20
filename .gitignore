@@ -2,3 +2,5 @@
 /archives/
 /recrun
 *.tmp
+__pycache__/
+*.pyc
