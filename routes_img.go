@@ -873,6 +873,19 @@ func imgGetIdenticon(c *Ctx) {
 	}
 	payload := imgIdenticonPNG(seed, size)
 	c.Header("Cache-Control", imgCacheControl)
+	// Mirror imgGetByKey: clients fetching profile/avatar images with
+	// ?sig=p1 expect a Content-Signature header (placeholder when no
+	// signing key is configured) and refuse to render without one.
+	if c.Query("sig") == "p1" {
+		var privateKey *rsa.PrivateKey
+		loaded := false
+		if imgEnvFlag("IMG_SIGNING_ENABLED") {
+			privateKey, loaded = imgLoadSigningKey(os.Getenv("IMG_SIGNING_KEY"))
+		}
+		if signature, ok := imgContentSignature("identicon/"+raw, payload, privateKey, loaded); ok {
+			c.Header("Content-Signature", signature)
+		}
+	}
 	etag := imgEtag(payload)
 	c.Header("ETag", etag)
 	if ifNoneMatch := c.R.Header.Get("If-None-Match"); ifNoneMatch != "" && imgEtagMatches(ifNoneMatch, etag) {

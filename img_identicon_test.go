@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"image/png"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -48,6 +50,29 @@ func TestIdenticonSeedsDiffer(t *testing.T) {
 		if bytes.Equal(base, imgIdenticonPNG(seed, 100)) {
 			t.Fatalf("seed %q unexpectedly matches seed %q", seed, "teco")
 		}
+	}
+}
+
+// Clients fetch profile images with ?sig=p1 and require the
+// Content-Signature header imgGetByKey sends; the identicon handler
+// must do the same or the image won't render in-game.
+func TestIdenticonContentSignature(t *testing.T) {
+	req := httptest.NewRequest("GET", "/img/identicon/1.png?sig=p1", nil)
+	rec := httptest.NewRecorder()
+	imgGetIdenticon(&Ctx{W: rec, R: req, Params: map[string]string{"seed": "1.png"}})
+	if rec.Code != 200 {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	sig := rec.Header().Get("Content-Signature")
+	if !strings.HasPrefix(sig, "key-id=KEY:RSA:p1.rec.net; data=") {
+		t.Fatalf("Content-Signature = %q, want key-id prefix", sig)
+	}
+	// Without sig=p1 there is no signature header (mirrors imgGetByKey).
+	req2 := httptest.NewRequest("GET", "/img/identicon/1.png", nil)
+	rec2 := httptest.NewRecorder()
+	imgGetIdenticon(&Ctx{W: rec2, R: req2, Params: map[string]string{"seed": "1.png"}})
+	if got := rec2.Header().Get("Content-Signature"); got != "" {
+		t.Fatalf("unexpected Content-Signature without sig: %q", got)
 	}
 }
 
