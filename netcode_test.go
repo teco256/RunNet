@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -57,6 +58,61 @@ func TestBitPackedRoundTrip(t *testing.T) {
 	}
 	if !r.ok {
 		t.Fatal("reader failed mid-stream")
+	}
+}
+
+// Golden byte vectors, independent of the reader/writer pair (they pin
+// the shifts verified in BytePacker/ByteUnpacker ISIL: u32 <<3, u64 <<4).
+func TestBitPackedGoldenVectors(t *testing.T) {
+	u32Cases := []struct {
+		v    uint32
+		want []byte
+	}{
+		{0, []byte{0x01}},
+		{1, []byte{0x09}},
+		{100, []byte{0x22, 0x03}},  // (100<<3)|2 = 802
+		{1917, []byte{0xEA, 0x3B}}, // (1917<<3)|2 = 15338 = 0x3BEA
+	}
+	for _, c := range u32Cases {
+		var w bitWriter
+		w.writeUint32BP(c.v)
+		if string(w.buf) != string(c.want) {
+			t.Fatalf("u32 BP(%d) = % x, want % x", c.v, w.buf, c.want)
+		}
+		r := newBitReader(c.want)
+		if got := r.readUint32BP(); got != c.v || !r.ok {
+			t.Fatalf("u32 decode % x = %d (ok=%v), want %d", c.want, got, r.ok, c.v)
+		}
+	}
+	u64Cases := []struct {
+		v    uint64
+		want []byte
+	}{
+		{0, []byte{0x01}},
+		{1, []byte{0x11}},         // (1<<4)|1 — NOT 0x09 (that is the u32 form)
+		{300, []byte{0xC2, 0x12}}, // (300<<4)|2 = 0x12C2
+		{0x123456789A, []byte{0xA6, 0x89, 0x67, 0x45, 0x23, 0x01}}, // (v<<4)|6 = 0x123456789A6
+	}
+	for _, c := range u64Cases {
+		var w bitWriter
+		w.writeUint64BP(c.v)
+		if string(w.buf) != string(c.want) {
+			t.Fatalf("u64 BP(%d) = % x, want % x", c.v, w.buf, c.want)
+		}
+		r := newBitReader(c.want)
+		if got := r.readUint64BP(); got != c.v || !r.ok || r.pos != len(c.want) {
+			t.Fatalf("u64 decode % x = %d (ok=%v,pos=%d), want %d", c.want, got, r.ok, r.pos, c.v)
+		}
+	}
+	// 9-byte form for v >= 2^60: low nibble of first byte is 9.
+	var w bitWriter
+	w.writeUint64BP((uint64(1) << 60) + 5)
+	if len(w.buf) != 9 || w.buf[0]&0x0F != 9 {
+		t.Fatalf("u64 BP(2^60+5) = % x, want 9 bytes starting with nibble 9", w.buf)
+	}
+	r := newBitReader(w.buf)
+	if got := r.readUint64BP(); got != (uint64(1)<<60)+5 || !r.ok {
+		t.Fatalf("u64 9-byte decode = %d (ok=%v)", got, r.ok)
 	}
 }
 
@@ -194,5 +250,180 @@ func TestNetcodeApprovesConnectionRequest(t *testing.T) {
 	}
 	if !mr.ok {
 		t.Fatal("approved payload parse failed")
+	}
+	// The OwnerClientId u64 must have consumed exactly its 1-byte form:
+	// with the correct <<4 encoding the whole payload is consumed.
+	if mr.pos != len(msgPayload) {
+		t.Fatalf("approved payload trailing bytes: pos=%d len=%d", mr.pos, len(msgPayload))
+	}
+}
+
+// buildTestRequestBatchN builds a ConnectionRequest batch whose version
+// list has nVersions entries (Request, Approved, then decoys), making the
+// echoed Approved reply large enough to require LiteNetLib fragmentation.
+func buildTestRequestBatchN(t *testing.T, nVersions int) []byte {
+	t.Helper()
+	versions := make([]msgVersion, 0, nVersions)
+	versions = append(versions, msgVersion{hash: hashConnectionRequest})
+	versions = append(versions, msgVersion{hash: hashConnectionApproved})
+	for i := 2; i < nVersions; i++ {
+		versions = append(versions, msgVersion{hash: xxHash32([]byte(fmt.Sprintf("Unity.Netcode.DecoyMessage%d", i)), 0)})
+	}
+	var payload bitWriter
+	payload.writeInt32BP(int32(len(versions)))
+	for _, mv := range versions {
+		payload.writeUint32BP(mv.hash)
+		payload.writeInt32BP(mv.version)
+	}
+	payload.buf = append(payload.buf, make([]byte, 8)...) // config hash
+	data := []byte("fake-connection-data")
+	payload.writeUint32BP(uint32(len(data)))
+	payload.buf = append(payload.buf, data...)
+
+	var msg bitWriter
+	msg.writeUint32BP(0)
+	msg.writeUint32BP(uint32(len(payload.buf)))
+	msg.buf = append(msg.buf, payload.buf...)
+
+	batch := make([]byte, mlapiBatchHeaderLen+len(msg.buf))
+	binary.LittleEndian.PutUint16(batch[0:], mlapiBatchMagic)
+	binary.LittleEndian.PutUint32(batch[4:], uint32(len(batch)))
+	binary.LittleEndian.PutUint64(batch[8:], xxHash64(msg.buf, 0))
+	binary.LittleEndian.PutUint16(batch[16:], 1)
+	copy(batch[mlapiBatchHeaderLen:], msg.buf)
+	return batch
+}
+
+func tachyonTestSyn(t *testing.T, conn interface {
+	Write([]byte) (int, error)
+	Read([]byte) (int, error)
+	SetReadDeadline(time.Time) error
+}) {
+	t.Helper()
+	syn, _ := hexDecode("050d0000000ade21a75d5edf080000000010020013bf7f0000010000000000000000010011")
+	if _, err := conn.Write(syn); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buf := make([]byte, 8192)
+	if _, err := conn.Read(buf); err != nil {
+		t.Fatalf("read synack: %v", err)
+	}
+}
+
+func sendTestChanneled(t *testing.T, conn interface {
+	Write([]byte) (int, error)
+}, seq uint16, data []byte) {
+	t.Helper()
+	pkt := make([]byte, 0, 4+len(data)+1)
+	hdr := make([]byte, 4)
+	hdr[0] = tachyonPropChanneled
+	binary.LittleEndian.PutUint16(hdr[1:], seq)
+	pkt = append(pkt, hdr...)
+	pkt = append(pkt, data...)
+	pkt = append(pkt, tachyonPlaintextTrailer)
+	if _, err := conn.Write(pkt); err != nil {
+		t.Fatalf("write channeled: %v", err)
+	}
+}
+
+// readApprovedBatch reads packets until one complete MLAPI batch (after
+// LiteNetLib fragment reassembly) is collected; returns the batch and the
+// raw packets that carried it.
+func readApprovedBatch(t *testing.T, conn interface {
+	Read([]byte) (int, error)
+	SetReadDeadline(time.Time) error
+}) ([]byte, [][]byte) {
+	t.Helper()
+	buf := make([]byte, 8192)
+	var raw [][]byte
+	parts := map[int][]byte{}
+	total := -1
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+		n, err := conn.Read(buf)
+		if err != nil {
+			t.Fatalf("read approved: %v", err)
+		}
+		pkt := append([]byte(nil), buf[:n]...)
+		if len(pkt) < 5 || pkt[len(pkt)-1] != tachyonPlaintextTrailer {
+			continue
+		}
+		if pkt[0]&0x1F != tachyonPropChanneled {
+			continue // ack
+		}
+		raw = append(raw, pkt)
+		body := pkt[:len(pkt)-1]
+		if body[0]&0x80 == 0 {
+			return body[4:], raw
+		}
+		part := int(binary.LittleEndian.Uint16(body[6:]))
+		total = int(binary.LittleEndian.Uint16(body[8:]))
+		parts[part] = append([]byte(nil), body[10:]...)
+		if len(parts) == total {
+			var batch []byte
+			for i := 0; i < total; i++ {
+				batch = append(batch, parts[i]...)
+			}
+			return batch, raw
+		}
+	}
+	t.Fatal("no complete approved batch received")
+	return nil, nil
+}
+
+func TestNetcodeApprovedFragmentedForLargeVersionList(t *testing.T) {
+	srv := startVoiceTestServer(t)
+	conn := voiceDial(t, srv.addr)
+	tachyonTestSyn(t, conn)
+
+	batch := buildTestRequestBatchN(t, 400)
+	sendTestChanneled(t, conn, 0, batch)
+
+	body, raw := readApprovedBatch(t, conn)
+	if len(raw) < 2 {
+		t.Fatalf("expected fragmented approved (>1 packet), got %d", len(raw))
+	}
+	if binary.LittleEndian.Uint16(body[0:]) != mlapiBatchMagic {
+		t.Fatalf("bad batch magic %x", body[:2])
+	}
+	if int(binary.LittleEndian.Uint32(body[4:])) != len(body) {
+		t.Fatalf("batch size field mismatch: %d vs %d", binary.LittleEndian.Uint32(body[4:]), len(body))
+	}
+	payload := body[mlapiBatchHeaderLen:]
+	if xxHash64(payload, 0) != binary.LittleEndian.Uint64(body[8:]) {
+		t.Fatal("approved batch hash mismatch")
+	}
+	r := newBitReader(payload)
+	if idx := r.readUint32BP(); idx != 1 {
+		t.Fatalf("approved type index = %d, want 1", idx)
+	}
+	size := int(r.readUint32BP())
+	mr := newBitReader(payload[r.pos : r.pos+size])
+	if count := mr.readInt32BP(); count != 400 {
+		t.Fatalf("echoed versions count = %d, want 400", count)
+	}
+	for i := 0; i < 400; i++ {
+		_ = mr.readUint32BP()
+		_ = mr.readInt32BP()
+	}
+	if owner := mr.readUint64BP(); owner != 1 {
+		t.Fatalf("ownerClientId = %d, want 1", owner)
+	}
+	if !mr.ok {
+		t.Fatal("approved payload parse failed")
+	}
+
+	// Duplicate ConnectionRequest: cached Approved must be resent verbatim.
+	sendTestChanneled(t, conn, 1, batch)
+	_, raw2 := readApprovedBatch(t, conn)
+	if len(raw2) != len(raw) {
+		t.Fatalf("resent approved packet count = %d, want %d", len(raw2), len(raw))
+	}
+	for i := range raw {
+		if string(raw2[i]) != string(raw[i]) {
+			t.Fatalf("resent packet %d differs from cached approved packet", i)
+		}
 	}
 }

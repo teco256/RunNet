@@ -22,6 +22,13 @@ package main
 // unavailable (the public half is hard-coded in the client), so empty
 // is the only viable fake.
 //
+// No TimeSyncMessage is sent: it is server->client, unreliable, only
+// emitted when the (unknown to us) NetworkConfig.EnableTimeResync is on,
+// every TimeResyncInterval ticks (NetworkTimeSystem.OnTickSyncTime), and
+// the client merely adjusts its time offset on receipt — absence does
+// not disconnect it. Sending ticks at a guessed TickRate risks repeated
+// hard time-resets, so we deliberately omit it for now.
+//
 // Batch framing (NetworkMessageManager): 24-byte header
 //   u16 magic=4448, u16 pad, i32 batchSize(total), u64 XXHash64(payload,0),
 //   u16 count, 6 pad bytes; then per message: BitPacked uint32 typeIndex,
@@ -157,28 +164,47 @@ func rotl32(x uint32, r uint) uint32 { return x<<r | x>>(32-r) }
 func rotl64(x uint64, r uint) uint64 { return x<<r | x>>(64-r) }
 
 // --- BitPacked integers (Unity Netcode BytePacker) ---
-// Encoding: little-endian integer (value<<3)|nBytes where nBytes is the
-// total byte count (1..5 for u32, 1..9 for u64), minimal n that fits.
+// Encoding: little-endian integer (value<<shift)|nBytes where nBytes is
+// the total byte count, minimal n that fits. The shift differs by type
+// (verified against ByteUnpacker ISIL): u32/int32 use shift=3, mask=0x7,
+// n=1..5 (ReadValueBitPacked(uint32) 0x170217F0); u64 uses shift=4,
+// mask=0xF, n=1..9 (ReadValueBitPacked(uint64) 0x1701E8A4: AND 0xF,
+// UBFM >>4; writer 0x1701DD10 emits a leading 9 byte + full value for
+// v >= 2^60). Mixing these up corrupts OwnerClientId: e.g. u64 value 1
+// must encode as the single byte 0x11, not 0x09 (which a u64 reader
+// interprets as a 9-byte field).
 
 type bitWriter struct{ buf []byte }
 
-func (w *bitWriter) writeUint64BP(v uint64) {
-	// Smallest n (1..8) such that (v<<3)|n fits in n bytes. n=8 is
-	// encoded with low bits 0, which the reader maps back to 8.
-	for n := uint64(1); n <= 8; n++ {
-		enc := v<<3 | n
-		if n == 8 || enc < uint64(1)<<(8*n) {
-			var tmp [8]byte
-			for i := uint64(0); i < n; i++ {
-				tmp[i] = byte(enc >> (8 * i))
+func (w *bitWriter) writeUint32BP(v uint32) {
+	for n := uint(1); n <= 5; n++ {
+		if uint64(v) < uint64(1)<<(8*n-3) {
+			enc := uint64(v)<<3 | uint64(n)
+			for i := uint(0); i < n; i++ {
+				w.buf = append(w.buf, byte(enc>>(8*i)))
 			}
-			w.buf = append(w.buf, tmp[:n]...)
 			return
 		}
 	}
 }
 
-func (w *bitWriter) writeUint32BP(v uint32) { w.writeUint64BP(uint64(v)) }
+func (w *bitWriter) writeUint64BP(v uint64) {
+	for n := uint(1); n <= 8; n++ {
+		if v < uint64(1)<<(8*n-4) {
+			enc := v<<4 | uint64(n)
+			for i := uint(0); i < n; i++ {
+				w.buf = append(w.buf, byte(enc>>(8*i)))
+			}
+			return
+		}
+	}
+	// 9-byte form: little-endian (v<<4)|9 as a 72-bit integer.
+	w.buf = append(w.buf,
+		byte(v<<4)|9,
+		byte(v>>4), byte(v>>12), byte(v>>20), byte(v>>28),
+		byte(v>>36), byte(v>>44), byte(v>>52), byte(v>>60),
+	)
+}
 
 func (w *bitWriter) writeInt32BP(v int32) {
 	w.writeUint32BP(uint32(v<<1) ^ uint32(v>>31))
@@ -192,34 +218,44 @@ type bitReader struct {
 
 func newBitReader(buf []byte) *bitReader { return &bitReader{buf: buf, ok: true} }
 
+func (r *bitReader) readUint32BP() uint32 {
+	if !r.ok || r.pos >= len(r.buf) {
+		r.ok = false
+		return 0
+	}
+	n := int(r.buf[r.pos] & 0x07)
+	if n == 0 || n > 5 || r.pos+n > len(r.buf) {
+		r.ok = false
+		return 0
+	}
+	var v uint64
+	for i := 0; i < n; i++ {
+		v |= uint64(r.buf[r.pos+i]) << (8 * i)
+	}
+	r.pos += n
+	return uint32(v >> 3)
+}
+
 func (r *bitReader) readUint64BP() uint64 {
 	if !r.ok || r.pos >= len(r.buf) {
 		r.ok = false
 		return 0
 	}
-	n := uint64(r.buf[r.pos] & 0x07)
-	if n == 0 {
-		n = 8 // encoded 8-byte form has low bits 0
-	}
-	if r.pos+int(n) > len(r.buf) {
+	n := int(r.buf[r.pos] & 0x0F)
+	if n == 0 || n > 9 || r.pos+n > len(r.buf) {
 		r.ok = false
 		return 0
 	}
 	var v uint64
-	for i := uint64(0); i < n; i++ {
-		v |= uint64(r.buf[r.pos+int(i)]) << (8 * i)
+	for i := 0; i < n && i < 8; i++ {
+		v |= uint64(r.buf[r.pos+i]) << (8 * i)
 	}
-	r.pos += int(n)
-	return v >> 3
-}
-
-func (r *bitReader) readUint32BP() uint32 {
-	v := r.readUint64BP()
-	if v > 0xFFFFFFFF {
-		r.ok = false
-		return 0
+	r.pos += n
+	v >>= 4
+	if n == 9 {
+		v |= uint64(r.buf[r.pos-1]&0x0F) << 60
 	}
-	return uint32(v)
+	return v
 }
 
 func (r *bitReader) readInt32BP() int32 {
@@ -396,16 +432,13 @@ func (s *voiceServer) processMLAPIBatch(peer *tachyonPeer, datagram []byte) {
 	count := int(binary.LittleEndian.Uint16(datagram[16:]))
 	r := newBitReader(payload)
 	for i := 0; i < count; i++ {
-		_ = r.readUint32BP() // type index (resolved against request's own list below)
+		typeIdx := int(r.readUint32BP())
 		size := int(r.readUint32BP())
 		if !r.ok || size < 0 || r.pos+size > len(payload) {
 			return
 		}
 		msgPayload := payload[r.pos : r.pos+size]
 		r.pos += size
-		if peer.approved {
-			continue
-		}
 		versions, ok := parseConnectionRequest(msgPayload)
 		if !ok {
 			continue
@@ -415,34 +448,105 @@ func (s *voiceServer) processMLAPIBatch(peer *tachyonPeer, datagram []byte) {
 		if reqIdx < 0 || appIdx < 0 {
 			continue
 		}
-		s.sendApproved(peer, versions, appIdx)
+		s.tachyonMu.Lock()
+		already := peer.approved
+		reqIndex := peer.approvedReqIndex
+		s.tachyonMu.Unlock()
+		if already {
+			// Only a genuine ConnectionRequest retransmit (same type
+			// index as the original) gets the cached Approved resent;
+			// anything else post-approval is ignored here.
+			if typeIdx == reqIndex {
+				s.resendApproved(peer)
+			}
+			continue
+		}
+		// First approvable request: accept regardless of typeIdx (the
+		// version-list order is the client's own index assignment).
+		s.sendApproved(peer, versions, appIdx, reqIdx)
 	}
 }
 
-func (s *voiceServer) sendApproved(peer *tachyonPeer, versions []msgVersion, approvedIndex int) {
+// resendApproved re-sends the cached ConnectionApproved packets verbatim
+// (same sequence numbers; LiteNetLib retransmit semantics).
+func (s *voiceServer) resendApproved(peer *tachyonPeer) {
+	s.tachyonMu.Lock()
+	packets := peer.approvedPackets
+	s.tachyonMu.Unlock()
+	for _, p := range packets {
+		_, _ = s.conn.WriteToUDP(p, peer.addr)
+	}
+}
+
+// tachyonChanneledPackets wraps data (a full MLAPI batch) in LiteNetLib
+// Channeled packet(s) on channel 0, fragmenting when the body does not
+// fit comfortably in one UDP packet. The echoed version list in an
+// Approved reply is ~6 bytes per registered message type and can exceed
+// the MTU for a client with many message types; the client reassembles
+// fragments by fragID (same layout tachyonChanneledData parses). Each
+// fragment gets its own sequence number, like the real transport.
+func tachyonChanneledPackets(peer *tachyonPeer, data []byte) [][]byte {
+	const maxChanneledData = 1024
+	if len(data) <= maxChanneledData {
+		packet := make([]byte, 0, 4+len(data)+1)
+		hdr := make([]byte, 4)
+		hdr[0] = tachyonPropChanneled | (peer.sessionByte << 5)
+		binary.LittleEndian.PutUint16(hdr[1:], peer.nextSeq)
+		peer.nextSeq++
+		// hdr[3] = channel 0
+		packet = append(packet, hdr...)
+		packet = append(packet, data...)
+		packet = append(packet, tachyonPlaintextTrailer)
+		return [][]byte{packet}
+	}
+	total := (len(data) + maxChanneledData - 1) / maxChanneledData
+	fragID := peer.nextFragID
+	peer.nextFragID++
+	packets := make([][]byte, 0, total)
+	for part := 0; part < total; part++ {
+		start := part * maxChanneledData
+		end := start + maxChanneledData
+		if end > len(data) {
+			end = len(data)
+		}
+		packet := make([]byte, 0, 10+(end-start)+1)
+		hdr := make([]byte, 10)
+		hdr[0] = tachyonPropChanneled | 0x80 | (peer.sessionByte << 5) // fragmented
+		binary.LittleEndian.PutUint16(hdr[1:], peer.nextSeq)
+		peer.nextSeq++
+		// hdr[3] = channel 0
+		binary.LittleEndian.PutUint16(hdr[4:], fragID)
+		binary.LittleEndian.PutUint16(hdr[6:], uint16(part))
+		binary.LittleEndian.PutUint16(hdr[8:], uint16(total))
+		packet = append(packet, hdr...)
+		packet = append(packet, data[start:end]...)
+		packet = append(packet, tachyonPlaintextTrailer)
+		packets = append(packets, packet)
+	}
+	return packets
+}
+
+func (s *voiceServer) sendApproved(peer *tachyonPeer, versions []msgVersion, approvedIndex, reqIndex int) {
 	const ownerClientID = 1
 	batch := buildApprovedBatch(versions, approvedIndex, ownerClientID)
 
 	s.tachyonMu.Lock()
-	if peer.approvedPacket != nil {
-		cached := peer.approvedPacket
+	if peer.approved {
+		packets := peer.approvedPackets
 		s.tachyonMu.Unlock()
-		_, _ = s.conn.WriteToUDP(cached, peer.addr)
+		for _, p := range packets {
+			_, _ = s.conn.WriteToUDP(p, peer.addr)
+		}
 		return
 	}
-	packet := make([]byte, 0, 4+len(batch)+1)
-	hdr := make([]byte, 4)
-	hdr[0] = tachyonPropChanneled | (peer.sessionByte << 5)
-	binary.LittleEndian.PutUint16(hdr[1:], peer.nextSeq)
-	peer.nextSeq++
-	// hdr[3] = channel 0
-	packet = append(packet, hdr...)
-	packet = append(packet, batch...)
-	packet = append(packet, tachyonPlaintextTrailer)
-	peer.approvedPacket = packet
+	packets := tachyonChanneledPackets(peer, batch)
+	peer.approvedPackets = packets
+	peer.approvedReqIndex = reqIndex
 	peer.approved = true
 	s.tachyonMu.Unlock()
 
-	_, _ = s.conn.WriteToUDP(packet, peer.addr)
-	fmt.Printf("[netcode] %s approved tachyon peer %d (conn %d, ownerClientId=%d)\n", s.cfg.ServerName, peer.peerID, peer.connectionID, ownerClientID)
+	for _, p := range packets {
+		_, _ = s.conn.WriteToUDP(p, peer.addr)
+	}
+	fmt.Printf("[netcode] %s approved tachyon peer %d (conn %d, ownerClientId=%d, %d packet(s))\n", s.cfg.ServerName, peer.peerID, peer.connectionID, ownerClientID, len(packets))
 }

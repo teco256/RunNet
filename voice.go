@@ -190,10 +190,12 @@ type tachyonPeer struct {
 	lastSeen     time.Time
 
 	// LiteNetLib reliable-channel state (channel 0).
-	nextSeq        uint16
-	frags          map[uint16]*fragAssembly
-	approved       bool
-	approvedPacket []byte // cached ConnectionApproved packet for retransmit requests
+	nextSeq          uint16
+	nextFragID       uint16
+	frags            map[uint16]*fragAssembly
+	approved         bool
+	approvedPackets  [][]byte // cached ConnectionApproved packets (verbatim resend)
+	approvedReqIndex int      // client's ConnectionRequestMessage index (from its version list)
 }
 
 func startVoiceServer(cfg voiceConfig) (*voiceServer, error) {
