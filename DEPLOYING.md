@@ -32,6 +32,8 @@ Important: The examples below only show the configuration values you need to cha
 
 This is the most important configuration file.
 
+It defines the nameserver settings aka how the client knows where every service lives.
+
 Open "static/nameserver.json" and change "baseUrl" to your server's public URL.
 
 HTTPS is required. Rec Room refuses HTTP connections.
