@@ -700,7 +700,7 @@ func TestDissonanceHandshakeVoiceRelay(t *testing.T) {
 	// A: HandshakeRequest -> expect HandshakeResponse (id=1) + ClientState.
 	sendDissNamed(t, connA, &seqA, buildDissPacket(dissHandshakeRequest, func(w *dissWriter) {
 		w.codec(dissCodecOpus())
-		w.str("Alice")
+		w.str("168")
 	}))
 	typ, pkt := readDissPacket(t, connA)
 	if typ != dissHandshakeResponse {
@@ -720,7 +720,7 @@ func TestDissonanceHandshakeVoiceRelay(t *testing.T) {
 	// B: HandshakeRequest -> id=2, state lists both players.
 	sendDissNamed(t, connB, &seqB, buildDissPacket(dissHandshakeRequest, func(w *dissWriter) {
 		w.codec(dissCodecOpus())
-		w.str("Bob")
+		w.str("1")
 	}))
 	typ, pkt = readDissPacket(t, connB)
 	if typ != dissHandshakeResponse {
@@ -739,7 +739,6 @@ func TestDissonanceHandshakeVoiceRelay(t *testing.T) {
 	}
 	sr := newDissReader(statePkt[3:])
 	_ = sr.u32()
-	_ = sr.u16() // recipient own id
 	if count := sr.u16(); count != 2 {
 		t.Fatalf("state playerCount=%d want 2", count)
 	}
@@ -749,8 +748,8 @@ func TestDissonanceHandshakeVoiceRelay(t *testing.T) {
 		names[nm] = sr.u16()
 		_ = sr.codec()
 	}
-	if names["Alice"] != 1 || names["Bob"] != 2 {
-		t.Fatalf("state players=%v want Alice=1 Bob=2", names)
+	if names["168"] != 1 || names["1"] != 2 {
+		t.Fatalf("state players=%v want 168=1 1=2", names)
 	}
 	// A gets a state broadcast mentioning Bob.
 	typ, _ = readDissPacket(t, connA)
@@ -758,7 +757,7 @@ func TestDissonanceHandshakeVoiceRelay(t *testing.T) {
 		t.Fatalf("A broadcast type=%d want ClientState", typ)
 	}
 
-	// A sends VoiceData (claimed sender 999 must be rewritten to Alice).
+	// A sends VoiceData (claimed sender 999 must be rewritten to "168").
 	opus := []byte("fake-opus-audio-bytes")
 	voicePkt := buildDissPacket(dissVoiceData, func(w *dissWriter) {
 		w.u32(session)
@@ -780,8 +779,8 @@ func TestDissonanceHandshakeVoiceRelay(t *testing.T) {
 	if s := rr.u32(); s != session {
 		t.Fatalf("relay session=%08x want %08x", s, session)
 	}
-	if sender := rr.str(); sender != "Alice" {
-		t.Fatalf("relay sender=%q want Alice", sender)
+	if sender := rr.str(); sender != "168" {
+		t.Fatalf("relay sender=%q want 168", sender)
 	}
 	if d := rr.u8(); d != 0x85 {
 		t.Fatalf("relay descriptor=%02x want 85", d)

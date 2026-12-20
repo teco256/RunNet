@@ -229,14 +229,16 @@ func (s *voiceServer) dissAssignedPeersLocked() []*tachyonPeer {
 }
 
 // buildClientStateAllLocked builds a full-state ClientState packet
-// (type 1): [u32 session][u16 recipientOwnId][u16 playerCount]
+// (type 1): [u32 session][u16 playerCount] — exactly ONE ushort here;
+// an extra recipient-id ushort shifts all fields by 2 (empty names,
+// out-of-bounds reads in the client's NMLPNGKMABC parser).
 // [per player: string name, u16 id, codec9]
 // [u16 roomCount][per room: string name, u16 memberCount,
 //
 //	per member: u16 id, u8 0].
 //
 // Players are all assigned peers; rooms are the union of peer room sets.
-func (s *voiceServer) buildClientStateAllLocked(recipientID uint16) []byte {
+func (s *voiceServer) buildClientStateAllLocked() []byte {
 	players := s.dissAssignedPeersLocked()
 	rooms := map[string][]uint16{}
 	var roomNames []string
@@ -252,7 +254,6 @@ func (s *voiceServer) buildClientStateAllLocked(recipientID uint16) []byte {
 	var w dissWriter
 	dissHeader(&w, dissClientState)
 	w.u32(s.dissEnsureSessionLocked())
-	w.u16(recipientID)
 	w.u16(uint16(len(players)))
 	for _, p := range players {
 		w.str(p.dissName)
@@ -386,7 +387,7 @@ func (s *voiceServer) handleDissHandshakeRequest(from *tachyonPeer, r *dissReade
 	}
 	// Full state to the new peer; changed-state broadcast to others
 	// (only on first assignment, duplicates just re-answer).
-	stateSelf := s.buildClientStateAllLocked(assigned)
+	stateSelf := s.buildClientStateAllLocked()
 	if pkts := s.sendNamedLocked(from, stateSelf); pkts != nil {
 		outs = append(outs, dissOutbound{addr: from.addr, packets: pkts})
 	}
@@ -395,7 +396,7 @@ func (s *voiceServer) handleDissHandshakeRequest(from *tachyonPeer, r *dissReade
 			if other == from {
 				continue
 			}
-			st := s.buildClientStateAllLocked(other.dissID)
+			st := s.buildClientStateAllLocked()
 			if pkts := s.sendNamedLocked(other, st); pkts != nil {
 				outs = append(outs, dissOutbound{addr: other.addr, packets: pkts})
 			}
@@ -438,7 +439,7 @@ func (s *voiceServer) handleDissClientState(from *tachyonPeer, r *dissReader) bo
 	var outs []dissOutbound
 	if changed {
 		for _, target := range s.dissAssignedPeersLocked() {
-			st := s.buildClientStateAllLocked(target.dissID)
+			st := s.buildClientStateAllLocked()
 			if pkts := s.sendNamedLocked(target, st); pkts != nil {
 				outs = append(outs, dissOutbound{addr: target.addr, packets: pkts})
 			}
