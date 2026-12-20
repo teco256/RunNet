@@ -116,6 +116,37 @@ func TestBitPackedGoldenVectors(t *testing.T) {
 	}
 }
 
+// Regression test from captured real-client traffic (2026-12-20 phone
+// run): ConnectionRequest payload starts 81 | 7d9ae2a5 01 | b23617b3 01 |
+// d3f61cb8 01 | a6228997 01 ... i.e. zigzag-BP count (8), then per entry
+// fixed 4-byte LE hash + BP zigzag version (0x01). Hashes must NOT be
+// read as BitPacked.
+func TestParseConnectionRequestCapturedPrefix(t *testing.T) {
+	payload := []byte{0x81} // zigzag BP int: raw16 -> count 8
+	hashes := []uint32{0xa5e29a7d, 0xb31736b2, 0xb81cf6d3, 0x978922a6, 1, 2, 3, 4}
+	for _, h := range hashes {
+		var hb [4]byte
+		binary.LittleEndian.PutUint32(hb[:], h)
+		payload = append(payload, hb[:]...)
+		payload = append(payload, 0x01) // BP zigzag version 0
+	}
+	payload = append(payload, make([]byte, 8)...) // config hash
+	payload = append(payload, 0x09)               // conn-data BP len 1
+	payload = append(payload, 'x')
+	versions, ok := parseConnectionRequest(payload)
+	if !ok {
+		t.Fatal("parseConnectionRequest failed on captured-format payload")
+	}
+	if len(versions) != 8 {
+		t.Fatalf("versions = %d, want 8", len(versions))
+	}
+	for i, h := range hashes {
+		if versions[i].hash != h || versions[i].version != 0 {
+			t.Fatalf("version[%d] = {%08x,%d}, want {%08x,0}", i, versions[i].hash, versions[i].version, h)
+		}
+	}
+}
+
 // buildTestRequestBatch builds a synthetic client ConnectionRequest batch:
 // versions list with ConnectionRequest at index 0 and ConnectionApproved
 // at index 1 (plus a decoy), config hash zeros, connection data payload.
@@ -129,7 +160,9 @@ func buildTestRequestBatch(t *testing.T) []byte {
 	var payload bitWriter
 	payload.writeInt32BP(int32(len(versions)))
 	for _, mv := range versions {
-		payload.writeUint32BP(mv.hash)
+		var hb [4]byte
+		binary.LittleEndian.PutUint32(hb[:], mv.hash)
+		payload.buf = append(payload.buf, hb[:]...)
 		payload.writeInt32BP(mv.version)
 	}
 	payload.buf = append(payload.buf, make([]byte, 8)...) // config hash
@@ -235,8 +268,15 @@ func TestNetcodeApprovesConnectionRequest(t *testing.T) {
 	if count != 3 {
 		t.Fatalf("echoed versions count = %d, want 3", count)
 	}
+	wantHashes := []uint32{hashConnectionRequest, hashConnectionApproved, xxHash32([]byte("Unity.Netcode.TimeSyncMessage"), 0)}
 	for i := 0; i < 3; i++ {
-		_ = mr.readUint32BP()
+		if mr.pos+4 > len(msgPayload) {
+			t.Fatalf("echoed version %d: hash truncated", i)
+		}
+		if got := binary.LittleEndian.Uint32(msgPayload[mr.pos:]); got != wantHashes[i] {
+			t.Fatalf("echoed version %d hash = %08x, want %08x (fixed 4-byte LE)", i, got, wantHashes[i])
+		}
+		mr.pos += 4
 		_ = mr.readInt32BP()
 	}
 	if owner := mr.readUint64BP(); owner != 1 {
@@ -272,7 +312,9 @@ func buildTestRequestBatchN(t *testing.T, nVersions int) []byte {
 	var payload bitWriter
 	payload.writeInt32BP(int32(len(versions)))
 	for _, mv := range versions {
-		payload.writeUint32BP(mv.hash)
+		var hb [4]byte
+		binary.LittleEndian.PutUint32(hb[:], mv.hash)
+		payload.buf = append(payload.buf, hb[:]...)
 		payload.writeInt32BP(mv.version)
 	}
 	payload.buf = append(payload.buf, make([]byte, 8)...) // config hash
@@ -405,7 +447,7 @@ func TestNetcodeApprovedFragmentedForLargeVersionList(t *testing.T) {
 		t.Fatalf("echoed versions count = %d, want 400", count)
 	}
 	for i := 0; i < 400; i++ {
-		_ = mr.readUint32BP()
+		mr.pos += 4 // fixed 4-byte LE hash
 		_ = mr.readInt32BP()
 	}
 	if owner := mr.readUint64BP(); owner != 1 {

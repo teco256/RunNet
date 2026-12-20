@@ -286,7 +286,14 @@ func parseConnectionRequest(payload []byte) (versions []msgVersion, ok bool) {
 	}
 	versions = make([]msgVersion, 0, count)
 	for i := int32(0); i < count; i++ {
-		h := r.readUint32BP()
+		// MessageVersionData.Hash is written unmanaged (fixed 4-byte
+		// LE), only Version is BitPacked — verified against captured
+		// client traffic: entries are 4-byte hash + 1-byte version 0x01.
+		if r.pos+4 > len(payload) {
+			return nil, false
+		}
+		h := binary.LittleEndian.Uint32(payload[r.pos:])
+		r.pos += 4
 		v := r.readInt32BP()
 		if !r.ok {
 			return nil, false
@@ -319,7 +326,10 @@ func buildApprovedBatch(versions []msgVersion, approvedIndex int, ownerClientID 
 	var payload bitWriter
 	payload.writeInt32BP(int32(len(versions)))
 	for _, mv := range versions {
-		payload.writeUint32BP(mv.hash)
+		// Hash is fixed 4-byte LE (WriteUnmanaged), not BitPacked.
+		var hb [4]byte
+		binary.LittleEndian.PutUint32(hb[:], mv.hash)
+		payload.buf = append(payload.buf, hb[:]...)
 		payload.writeInt32BP(mv.version)
 	}
 	payload.writeUint64BP(ownerClientID)
