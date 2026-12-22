@@ -1,10 +1,1 @@
-[
-  "Caps Lock",
-  "Loading Screen",
-  "Patch Notes",
-  "Ping",
-  "Rubber Duck",
-  "Screenshot",
-  "Spinning Wheel",
-  "Wi-Fi Password"
-]
+[{"Id":1,"Difficulty":0,"EN_US":"Caps Lock"},{"Id":2,"Difficulty":0,"EN_US":"Loading Screen"},{"Id":3,"Difficulty":0,"EN_US":"Patch Notes"},{"Id":4,"Difficulty":0,"EN_US":"Ping"},{"Id":5,"Difficulty":0,"EN_US":"Rubber Duck"},{"Id":6,"Difficulty":0,"EN_US":"Screenshot"},{"Id":7,"Difficulty":0,"EN_US":"Spinning Wheel"},{"Id":8,"Difficulty":0,"EN_US":"Wi-Fi Password"}]
