@@ -1464,6 +1464,11 @@ func apiHGetApiActivitiesCharadesV1WordsByActivity(c *Ctx) {
 		name = "charades-words-april-fools.json"
 	}
 	words := apiStaticJson(name, []any{})
+	ua := c.R.Header.Get("User-Agent")
+	if len(ua) > 80 {
+		ua = ua[:80]
+	}
+	fmt.Printf("[charades-words] %s activity=%q file=%s ua=%q\n", c.R.Method, c.Param("activity"), name, ua)
 	if arr, ok := words.([]any); ok {
 		c.OK(arr)
 		return
