@@ -1665,6 +1665,7 @@ func matchPostMatchmakeDorm(c *Ctx) {
 	fields := matchForm(c)
 	body := matchBodyValue(c)
 	correlation := matchCorrelation(fields, body)
+	fmt.Printf("[matchmake-dorm] account=%d correlation=%q body=%q\n", accountID, correlation, string(c.Body()))
 	roomID := matchDormRoomID(accountID)
 	room := matchRoom(roomID)
 	if room == nil {
@@ -2050,7 +2051,13 @@ func matchPostInvite(c *Ctx) {
 // ---------------------------------------------------------------------------
 
 func matchPostRoominstanceByIDReportjoinresult(c *Ctx) {
-	_ = c.Body()
+	// Diagnostic: the client reports how its Photon join went here;
+	// logging the body distinguishes join-failure from later stalls.
+	body := string(c.Body())
+	if len(body) > 500 {
+		body = body[:500]
+	}
+	fmt.Printf("[reportjoinresult] instance=%s ct=%q body=%q\n", c.Param("id"), c.R.Header.Get("Content-Type"), body)
 	matchEmpty(c)
 }
 
