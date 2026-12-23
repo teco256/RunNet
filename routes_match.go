@@ -381,7 +381,7 @@ func matchInstanceFor(record Obj) Obj {
 		"subRoomId":         matchInt(record["SubRoomId"], 0),
 		"roomInstanceType":  0,
 		"location":          DefaultSubroomSceneID,
-		"dataBlob":          "",
+		"dataBlob":          matchSubRoomDataBlob(matchSubroom(matchInt(record["RoomId"], 0), matchInt(record["SubRoomId"], 0))),
 		"eventId":           0,
 		"clubId":            0,
 		"roomCode":          "",
@@ -429,6 +429,28 @@ func matchIsFull(instance Obj) bool {
 	return len(matchPlayersIn(matchInt(instance["roomInstanceId"], 0))) >= capacity
 }
 
+// matchSubRoomDataBlob resolves the blob a joiner must download for a
+// subroom: the published CurrentSave's DataBlob, falling back to the
+// flat legacy DataBlob/RoomDataBlob fields (mirrors RecFlare's
+// subRoomDataBlob, plus the RoomDataBlob legacy fallback).
+func matchSubRoomDataBlob(sub Obj) string {
+	if sub == nil {
+		return ""
+	}
+	if cs := AsObj(sub["CurrentSave"]); cs != nil {
+		if s := AsStr(cs["DataBlob"]); s != "" {
+			return s
+		}
+	}
+	if s, ok := sub["DataBlob"].(string); ok && s != "" {
+		return s
+	}
+	if s := AsStr(sub["RoomDataBlob"]); s != "" {
+		return s
+	}
+	return ""
+}
+
 func matchInstanceDTO(instance Obj) Obj {
 	if instance == nil {
 		return nil
@@ -445,7 +467,15 @@ func matchInstanceDTO(instance Obj) Obj {
 			result[key] = NormalizeSceneID(value)
 		case "photonRegion", "photonRegionId":
 			result[key] = NormalizePhotonRegion(value)
-		case "name", "dataBlob", "roomCode", "photonRoomId":
+		case "dataBlob":
+			// Always the PUBLISHED save's blob, recomputed from the
+			// subroom record on every response (RecFlare parity): the
+			// value stored on the instance at creation time goes stale
+			// the first time the room is saved, and an empty dataBlob
+			// makes clients hang forever waiting for the room download
+			// (dorm loads stuck at 25% after a save).
+			result[key] = matchSubRoomDataBlob(matchSubroom(matchInt(instance["roomId"], 0), matchInt(instance["subRoomId"], 0)))
+		case "name", "roomCode", "photonRoomId":
 			if s, ok := value.(string); ok {
 				result[key] = s
 			} else {
@@ -835,12 +865,7 @@ func matchCreateInstance(roomID int, subRoomID int, eventID int, clubID int, pri
 	if Truthy(room["IsDorm"]) {
 		roomInstanceType = 1
 	}
-	dataBlob := ""
-	if Truthy(subroom["RoomDataBlob"]) {
-		dataBlob = AsStr(subroom["RoomDataBlob"])
-	} else if Truthy(subroom["DataBlob"]) {
-		dataBlob = AsStr(subroom["DataBlob"])
-	}
+	dataBlob := matchSubRoomDataBlob(subroom)
 	regionVal := room["PhotonRegion"]
 	if !Truthy(regionVal) {
 		regionVal = matchPhotonRegion()
