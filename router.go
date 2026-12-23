@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -440,6 +442,38 @@ func (lrw *loggingResponseWriter) WriteHeader(code int) {
 	lrw.ResponseWriter.WriteHeader(code)
 }
 
+func (lrw *loggingResponseWriter) Write(b []byte) (int, error) {
+	if lrw.status == 0 {
+		lrw.status = 200
+	}
+	return lrw.ResponseWriter.Write(b)
+}
+
+// Hijack forwards websocket upgrades through the wrapper.
+func (lrw *loggingResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hj, ok := lrw.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, fmt.Errorf("hijacking unsupported")
+	}
+	return hj.Hijack()
+}
+
+// accessLogWanted gates the [access] request log: everything when
+// ACCESS_LOG=1, otherwise only the low-volume dorm/matchmake/CDN paths
+// whose sequences matter when diagnosing load hangs.
+func accessLogWanted(path string) bool {
+	if os.Getenv("ACCESS_LOG") == "1" {
+		return true
+	}
+	return strings.Contains(path, "/subrooms/") ||
+		strings.Contains(path, "entities") ||
+		strings.HasPrefix(path, "/match/matchmake") ||
+		strings.HasPrefix(path, "/match/player/login") ||
+		strings.HasPrefix(path, "/match/player/exclusivelogin") ||
+		strings.HasPrefix(path, "/cdn/unityasset") ||
+		strings.HasPrefix(path, "/cdn/room/")
+}
+
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// CORS (mirrors CORSMiddleware allow_origins=["*"], credentials, all methods/headers)
 	w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -493,6 +527,21 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		body, _ = io.ReadAll(req.Body)
 	}
 
+	lrw := &loggingResponseWriter{ResponseWriter: w, status: 200}
+	logAccess := func() {
+		if accessLogWanted(path) {
+			uri := req.URL.RequestURI()
+			if len(uri) > 200 {
+				uri = uri[:200]
+			}
+			ua := req.Header.Get("User-Agent")
+			if len(ua) > 60 {
+				ua = ua[:60]
+			}
+			fmt.Fprintf(os.Stderr, "[access] %s %s -> %d ua=%q\n", req.Method, uri, lrw.status, ua)
+		}
+	}
+
 	for _, rt := range r.routes {
 		params, ok := rt.match(segs)
 		if !ok {
@@ -501,14 +550,16 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		if rt.method != req.Method {
 			continue
 		}
-		ctx := &Ctx{W: w, R: req, Params: params, body: body}
+		ctx := &Ctx{W: lrw, R: req, Params: params, body: body}
 		rt.handler(ctx)
+		logAccess()
 		return
 	}
 
 	// Catch-all (main.py): log and return {} 200 for every other method/path.
 	fmt.Fprintf(os.Stderr, "[unimplemented]\n  method: %s\n  path: %s\n  headers: %v\n  body: %s\n", req.Method, req.URL.Path, req.Header, string(body))
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, _ = io.WriteString(w, "{}")
+	lrw.Header().Set("Content-Type", "application/json")
+	lrw.WriteHeader(200)
+	_, _ = io.WriteString(lrw, "{}")
+	logAccess()
 }

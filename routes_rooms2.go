@@ -1003,7 +1003,13 @@ func roomsHGetRoomsByRoomIdSubroomsBySubRoomIdUnityasset(c *Ctx) {
 		manifest = ReadRecord("room_unity_assets", assetID)
 	}
 	if manifest == nil {
-		manifest = Obj{}
+		// No baked unity asset exists for this save. Answer 404 (as the
+		// real server does) instead of naming the save blob as the
+		// bundle: clients then loop downloading
+		// /cdn/unityasset/<savekey> (which 404s) and room loads hang
+		// at ~25% -- this broke every dorm save.
+		roomsNotFound(c)
+		return
 	}
 	filename := rooms2StrOrEmpty(manifest["filename"])
 	if filename == "" {
