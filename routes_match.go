@@ -451,6 +451,17 @@ func matchSubRoomDataBlob(sub Obj) string {
 	return ""
 }
 
+// matchInstanceName normalises a stored instance name for the wire:
+// dorm names carry the @<owner>'s Dorm prefix and must not also carry
+// the ^ instance prefix (RecFlare parity).
+func matchInstanceName(value any) string {
+	s := matchStrOrEmpty(value)
+	if strings.HasPrefix(s, "^@") {
+		s = s[1:]
+	}
+	return s
+}
+
 func matchInstanceDTO(instance Obj) Obj {
 	if instance == nil {
 		return nil
@@ -467,6 +478,8 @@ func matchInstanceDTO(instance Obj) Obj {
 			result[key] = NormalizeSceneID(value)
 		case "photonRegion", "photonRegionId":
 			result[key] = NormalizePhotonRegion(value)
+		case "name":
+			result[key] = matchInstanceName(value)
 		case "dataBlob":
 			// Always the PUBLISHED save's blob, recomputed from the
 			// subroom record on every response (RecFlare parity): the
@@ -475,7 +488,7 @@ func matchInstanceDTO(instance Obj) Obj {
 			// makes clients hang forever waiting for the room download
 			// (dorm loads stuck at 25% after a save).
 			result[key] = matchSubRoomDataBlob(matchSubroom(matchInt(instance["roomId"], 0), matchInt(instance["subRoomId"], 0)))
-		case "name", "roomCode", "photonRoomId":
+		case "roomCode", "photonRoomId":
 			if s, ok := value.(string); ok {
 				result[key] = s
 			} else {
@@ -502,7 +515,7 @@ func matchInstanceDTOV2(instance Obj) Obj {
 		"EventId":           matchInt(instance["eventId"], 0),
 		"ClubId":            matchInt(instance["clubId"], 0),
 		"RoomCode":          matchStrOrEmpty(instance["roomCode"]),
-		"Name":              matchStrOrEmpty(instance["name"]),
+		"Name":              matchInstanceName(instance["name"]),
 		"MaxCapacity":       matchInt(instance["maxCapacity"], 0),
 		"IsFull":            matchIsFull(instance),
 		"IsPrivate":         Truthy(instance["isPrivate"]),
@@ -874,8 +887,12 @@ func matchCreateInstance(roomID int, subRoomID int, eventID int, clubID int, pri
 	if !Truthy(regionIDVal) {
 		regionIDVal = matchPhotonRegion()
 	}
-	instanceName := ""
-	if name != "" {
+	// Room instance names are ^-prefixed so the client resolves the
+	// instance (without it the scene won't load). Personal dorms are
+	// the exception: they carry the @<user>'s Dorm owner prefix and
+	// must NOT also get a ^.
+	instanceName := name
+	if name != "" && !strings.HasPrefix(name, "^") && !strings.HasPrefix(name, "@") {
 		instanceName = "^" + name
 	}
 	record := Obj{

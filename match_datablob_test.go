@@ -49,3 +49,20 @@ func TestMatchInstanceDTODataBlobFromPublishedSave(t *testing.T) {
 		t.Fatalf("DTO dataBlob = %v, want published save blob", got)
 	}
 }
+
+// Dorm instance names must not carry the ^ prefix: "@teco's Dorm", not
+// "^@teco's Dorm" (the client fails to resolve the scene otherwise).
+func TestMatchInstanceNameNormalization(t *testing.T) {
+	if got := matchInstanceName("^@teco's Dorm"); got != "@teco's Dorm" {
+		t.Fatalf("dorm name = %q, want @teco's Dorm", got)
+	}
+	if got := matchInstanceName("^Soccer"); got != "^Soccer" {
+		t.Fatalf("normal name = %q, want ^Soccer", got)
+	}
+	if got := matchInstanceName("@teco's Dorm"); got != "@teco's Dorm" {
+		t.Fatalf("already-normal name = %q", got)
+	}
+	if got := matchInstanceName(""); got != "" {
+		t.Fatalf("empty name = %q, want empty", got)
+	}
+}
