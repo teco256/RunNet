@@ -86,8 +86,8 @@ func TestDormDtoUgcVersionAndOMVersion(t *testing.T) {
 	})
 	t.Cleanup(func() { DeleteRecord("rooms", roomID+10) })
 	dto2 := roomsDto(ReadRecord("rooms", roomID+10))
-	if got := dto2["UgcVersion"]; got != 1 {
-		t.Fatalf("non-dorm DTO UgcVersion = %v, want 1", got)
+	if got := roomsInt(dto2["UgcVersion"], -1); got != 1 {
+		t.Fatalf("non-dorm DTO UgcVersion = %v, want 1", dto2["UgcVersion"])
 	}
 }
 
