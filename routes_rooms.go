@@ -475,6 +475,16 @@ func roomsIsManagerRole(role int) bool {
 // Room, subroom and save records
 // ---------------------------------------------------------------------------
 
+// roomsUgcVersionFor is the UgcVersion a newly created room is stored
+// with: dorms are Rooms 2.0 rooms (the client refuses to load a modern
+// dorm save under any other UgcVersion), everything else starts legacy.
+func roomsUgcVersionFor(dorm bool) int {
+	if dorm {
+		return 2
+	}
+	return 0
+}
+
 func roomsNewRoom(roomID int, name string, owner int, dorm bool) Obj {
 	now := roomsNow()
 	return Obj{
@@ -522,7 +532,7 @@ func roomsNewRoom(roomID int, name string, owner int, dorm bool) Obj {
 		"EncryptVoiceChat":                 false,
 		"ToxmodEnabled":                    false,
 		"LoadScreenLocked":                 false,
-		"UgcVersion":                       0,
+		"UgcVersion":                       roomsUgcVersionFor(dorm),
 		"PersistenceVersion":               0,
 		"UgcSubVersion":                    nil,
 		"MinUgcSubVersion":                 nil,
@@ -710,6 +720,26 @@ func roomsDto(room Obj, target ...*int) Obj {
 		subrooms = append(subrooms, roomsSubroomDto(subroom, tgt))
 	}
 	dto["SubRooms"] = subrooms
+	// Dorms are Rooms 2.0 rooms regardless of what provisioning stored
+	// (older dorms were minted with UgcVersion 0): the client refuses
+	// to load a modern save blob under any other UgcVersion, and then
+	// further requires CurrentSave.OMVersion != 0. The client sends
+	// OMVersion 0 for dorm saves, so fill the template OM version on
+	// the served copy (RecFlare parity).
+	if Truthy(room["IsDorm"]) {
+		dto["UgcVersion"] = 2
+		for _, sv := range subrooms {
+			so := AsObj(sv)
+			if so == nil {
+				continue
+			}
+			if cs := AsObj(so["CurrentSave"]); cs != nil && roomsInt(cs["OMVersion"], 0) == 0 {
+				filled := CloneObj(cs)
+				filled["OMVersion"] = 198
+				so["CurrentSave"] = filled
+			}
+		}
+	}
 	return dto
 }
 

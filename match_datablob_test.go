@@ -50,6 +50,47 @@ func TestMatchInstanceDTODataBlobFromPublishedSave(t *testing.T) {
 	}
 }
 
+// Dorm rooms must serve UgcVersion=2, and a dorm save served under
+// UgcVersion 2 must carry a non-zero OMVersion: the client's load gate
+// refuses modern save blobs otherwise (dorm loads hang at ~25%).
+func TestDormDtoUgcVersionAndOMVersion(t *testing.T) {
+	const roomID, subID = 999201, 999202
+	WriteRecord("rooms", roomID, Obj{
+		"RoomId": roomID, "Name": "@teco's Dorm", "IsDorm": true, "UgcVersion": 0,
+		"CreatorAccountId": 1, "Roles": []any{},
+	})
+	WriteRecord("room_subrooms", subID, Obj{
+		"SubRoomId": subID, "RoomId": roomID, "DataBlob": "",
+		"CurrentSave": Obj{"SubRoomDataSaveId": 999203, "DataBlob": "2026-01-01/dorm.room", "OMVersion": 0},
+	})
+	t.Cleanup(func() {
+		DeleteRecord("rooms", roomID)
+		DeleteRecord("room_subrooms", subID)
+	})
+	dto := roomsDto(ReadRecord("rooms", roomID))
+	if got := dto["UgcVersion"]; got != 2 {
+		t.Fatalf("dorm DTO UgcVersion = %v, want 2", got)
+	}
+	subs := AsArr(dto["SubRooms"])
+	if len(subs) != 1 {
+		t.Fatalf("DTO SubRooms = %v, want 1 entry", dto["SubRooms"])
+	}
+	cs := AsObj(AsObj(subs[0])["CurrentSave"])
+	if cs == nil || cs["OMVersion"] != 198 {
+		t.Fatalf("served CurrentSave OMVersion = %v, want 198 (cs=%v)", cs["OMVersion"], cs)
+	}
+	// Non-dorm rooms keep their stored UgcVersion and OMVersion.
+	WriteRecord("rooms", roomID+10, Obj{
+		"RoomId": roomID + 10, "Name": "MakerRoom", "IsDorm": false, "UgcVersion": 1,
+		"CreatorAccountId": 1, "Roles": []any{},
+	})
+	t.Cleanup(func() { DeleteRecord("rooms", roomID+10) })
+	dto2 := roomsDto(ReadRecord("rooms", roomID+10))
+	if got := dto2["UgcVersion"]; got != 1 {
+		t.Fatalf("non-dorm DTO UgcVersion = %v, want 1", got)
+	}
+}
+
 // Dorm instance names must not carry the ^ prefix: "@teco's Dorm", not
 // "^@teco's Dorm" (the client fails to resolve the scene otherwise).
 func TestMatchInstanceNameNormalization(t *testing.T) {
