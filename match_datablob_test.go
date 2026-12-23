@@ -50,9 +50,9 @@ func TestMatchInstanceDTODataBlobFromPublishedSave(t *testing.T) {
 	}
 }
 
-// Dorm rooms must serve UgcVersion=2, and a dorm save served under
-// UgcVersion 2 must carry a non-zero OMVersion: the client's load gate
-// refuses modern save blobs otherwise (dorm loads hang at ~25%).
+// Dorm DTOs serve the stored UgcVersion (forcing 2 broke empty-dorm
+// loads with 8702s), but a served dorm CurrentSave with OMVersion 0
+// gets the template OM version filled in.
 func TestDormDtoUgcVersionAndOMVersion(t *testing.T) {
 	const roomID, subID = 999201, 999202
 	WriteRecord("rooms", roomID, Obj{
@@ -68,8 +68,8 @@ func TestDormDtoUgcVersionAndOMVersion(t *testing.T) {
 		DeleteRecord("room_subrooms", subID)
 	})
 	dto := roomsDto(ReadRecord("rooms", roomID))
-	if got := dto["UgcVersion"]; got != 2 {
-		t.Fatalf("dorm DTO UgcVersion = %v, want 2", got)
+	if got := roomsInt(dto["UgcVersion"], -1); got != 0 {
+		t.Fatalf("dorm DTO UgcVersion = %v, want stored 0 passthrough", dto["UgcVersion"])
 	}
 	subs := AsArr(dto["SubRooms"])
 	if len(subs) != 1 {
@@ -109,11 +109,12 @@ func TestSaveDtoUnityAssetIdNullWhenEmpty(t *testing.T) {
 	}
 }
 
-// Dorm instance names must not carry the ^ prefix: "@teco's Dorm", not
-// "^@teco's Dorm" (the client fails to resolve the scene otherwise).
+// Instance names are served verbatim (including the ^@ dorm form the
+// Python server always sent; stripping it broke dorm loads on the
+// 20250718 client with 8702s).
 func TestMatchInstanceNameNormalization(t *testing.T) {
-	if got := matchInstanceName("^@teco's Dorm"); got != "@teco's Dorm" {
-		t.Fatalf("dorm name = %q, want @teco's Dorm", got)
+	if got := matchInstanceName("^@teco's Dorm"); got != "^@teco's Dorm" {
+		t.Fatalf("dorm name = %q, want ^@teco's Dorm passthrough", got)
 	}
 	if got := matchInstanceName("^Soccer"); got != "^Soccer" {
 		t.Fatalf("normal name = %q, want ^Soccer", got)

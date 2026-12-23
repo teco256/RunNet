@@ -476,12 +476,11 @@ func roomsIsManagerRole(role int) bool {
 // ---------------------------------------------------------------------------
 
 // roomsUgcVersionFor is the UgcVersion a newly created room is stored
-// with: dorms are Rooms 2.0 rooms (the client refuses to load a modern
-// dorm save under any other UgcVersion), everything else starts legacy.
+// with. Dorms provisioned with 2 (plus the OMVersion fill in roomsDto)
+// broke empty-dorm loads on the 20250718 client (8702 after ~100%), so
+// creation stays at the legacy 0 the Python server used; revisit only
+// with client-side evidence from the decomp.
 func roomsUgcVersionFor(dorm bool) int {
-	if dorm {
-		return 2
-	}
 	return 0
 }
 
@@ -726,14 +725,12 @@ func roomsDto(room Obj, target ...*int) Obj {
 		subrooms = append(subrooms, roomsSubroomDto(subroom, tgt))
 	}
 	dto["SubRooms"] = subrooms
-	// Dorms are Rooms 2.0 rooms regardless of what provisioning stored
-	// (older dorms were minted with UgcVersion 0): the client refuses
-	// to load a modern save blob under any other UgcVersion, and then
-	// further requires CurrentSave.OMVersion != 0. The client sends
-	// OMVersion 0 for dorm saves, so fill the template OM version on
-	// the served copy (RecFlare parity).
+	// The client sends OMVersion 0 for dorm saves; serve the template
+	// OM version on the served copy so the load gate's non-zero check
+	// passes if it ever applies. (Forcing UgcVersion=2 here broke
+	// empty-dorm loads on 20250718 with 8702s and was reverted; the
+	// stored UgcVersion is served as-is.)
 	if Truthy(room["IsDorm"]) {
-		dto["UgcVersion"] = 2
 		for _, sv := range subrooms {
 			so := AsObj(sv)
 			if so == nil {

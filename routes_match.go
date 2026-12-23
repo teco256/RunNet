@@ -451,15 +451,12 @@ func matchSubRoomDataBlob(sub Obj) string {
 	return ""
 }
 
-// matchInstanceName normalises a stored instance name for the wire:
-// dorm names carry the @<owner>'s Dorm prefix and must not also carry
-// the ^ instance prefix (RecFlare parity).
+// matchInstanceName returns the stored instance name verbatim. (A
+// RecFlare-parity experiment stripping ^ from dorm names broke dorm
+// loads on the 20250718 client with 8702s, so the stored ^@ form the
+// Python server always served is kept until the decomp settles it.)
 func matchInstanceName(value any) string {
-	s := matchStrOrEmpty(value)
-	if strings.HasPrefix(s, "^@") {
-		s = s[1:]
-	}
-	return s
+	return matchStrOrEmpty(value)
 }
 
 func matchInstanceDTO(instance Obj) Obj {
@@ -887,12 +884,8 @@ func matchCreateInstance(roomID int, subRoomID int, eventID int, clubID int, pri
 	if !Truthy(regionIDVal) {
 		regionIDVal = matchPhotonRegion()
 	}
-	// Room instance names are ^-prefixed so the client resolves the
-	// instance (without it the scene won't load). Personal dorms are
-	// the exception: they carry the @<user>'s Dorm owner prefix and
-	// must NOT also get a ^.
-	instanceName := name
-	if name != "" && !strings.HasPrefix(name, "^") && !strings.HasPrefix(name, "@") {
+	instanceName := ""
+	if name != "" {
 		instanceName = "^" + name
 	}
 	record := Obj{
