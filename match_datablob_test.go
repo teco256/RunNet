@@ -91,6 +91,24 @@ func TestDormDtoUgcVersionAndOMVersion(t *testing.T) {
 	}
 }
 
+// UnityAssetId is a nullable Guid on the wire: saves that never carried
+// one must serve null, not "". The client's Guid formatter throws on ""
+// during room load (FailedToSpawnPlayer).
+func TestSaveDtoUnityAssetIdNullWhenEmpty(t *testing.T) {
+	save := Obj{"UnityAssetId": "", "SubRoomDataSaveId": 5}
+	if got := roomsSaveDto(save)["UnityAssetId"]; got != nil {
+		t.Fatalf("roomsSaveDto UnityAssetId = %v, want nil", got)
+	}
+	filtered := AsObj(roomsFilterTarget(save, nil))
+	if got := filtered["UnityAssetId"]; got != nil {
+		t.Fatalf("roomsFilterTarget UnityAssetId = %v, want nil", got)
+	}
+	withAsset := Obj{"UnityAssetId": "abc-123"}
+	if got := roomsSaveDto(withAsset)["UnityAssetId"]; got != "abc-123" {
+		t.Fatalf("roomsSaveDto UnityAssetId = %v, want abc-123 preserved", got)
+	}
+}
+
 // Dorm instance names must not carry the ^ prefix: "@teco's Dorm", not
 // "^@teco's Dorm" (the client fails to resolve the scene otherwise).
 func TestMatchInstanceNameNormalization(t *testing.T) {

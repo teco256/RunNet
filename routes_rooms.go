@@ -656,6 +656,12 @@ func roomsFilterTarget(save any, target *int) any {
 	}
 	result := CloneObj(obj)
 	delete(result, "DataBlobHash")
+	// UnityAssetId is a nullable Guid on the wire: a save that carried
+	// none serves null (or the key at all), never "". An empty string
+	// makes the client's Guid formatter throw during room load.
+	if s, ok := result["UnityAssetId"].(string); ok && s == "" {
+		result["UnityAssetId"] = nil
+	}
 	if target == nil {
 		return result
 	}
@@ -933,6 +939,9 @@ func roomsSaveDto(save Obj) Obj {
 			continue
 		}
 		out[key] = DeepCopy(save[key])
+	}
+	if s, ok := out["UnityAssetId"].(string); ok && s == "" {
+		out["UnityAssetId"] = nil
 	}
 	return out
 }
