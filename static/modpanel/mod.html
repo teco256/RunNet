@@ -271,6 +271,38 @@
   }
   .photo .mod-acts .btn { padding: 7px 12px; font-size: 15px; border-radius: 10px; }
 
+  .select-input {
+    width: 100%;
+    padding: 11px 14px;
+    border: 3px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 17px;
+    outline: none;
+  }
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 8, 12, 0.72);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 24px 16px;
+    z-index: 50;
+    overflow-y: auto;
+  }
+  .modal-overlay[hidden] { display: none; }
+  .modal-card { max-width: 640px; width: 100%; }
+  .modal-card img.modal-img {
+    width: 100%;
+    display: block;
+    border-radius: 12px;
+    background: var(--n);
+    margin-bottom: 12px;
+  }
+
   @media (max-width: 760px) {
     .mod-layout { grid-template-columns: 1fr; }
     .detail-panel { position: static; }
@@ -307,10 +339,10 @@
 
   <div id="modMain" hidden>
   <div class="stat-grid" aria-label="Moderation summary">
-    <div class="stat-card warn"><b>14</b><span>Open reports</span></div>
-    <div class="stat-card"><b>6</b><span>Actioned today</span></div>
-    <div class="stat-card"><b>23</b><span>Players online</span></div>
-    <div class="stat-card"><b>9</b><span>Active bans</span></div>
+    <div class="stat-card warn"><b id="statOpen">–</b><span>Open reports</span></div>
+    <div class="stat-card"><b id="statActioned">–</b><span>Actioned today</span></div>
+    <div class="stat-card"><b id="statOnline">–</b><span>Players online</span></div>
+    <div class="stat-card"><b id="statBans">–</b><span>Active bans</span></div>
   </div>
 
   <div class="chips tab-bar" id="tabBar" role="tablist" aria-label="Moderation sections">
@@ -329,13 +361,22 @@
         <h2>Reports</h2>
         <div class="chips" id="filterChips" role="group" aria-label="Filter reports">
           <button type="button" class="chip active" data-filter="all">All</button>
+          <button type="button" class="chip" data-filter="player">Players</button>
           <button type="button" class="chip" data-filter="chat">Chat</button>
-          <button type="button" class="chip" data-filter="cheating">Cheating</button>
           <button type="button" class="chip" data-filter="image">Images</button>
-          <button type="button" class="chip" data-filter="spam">Spam</button>
-          <button type="button" class="chip" data-filter="griefing">Griefing</button>
+          <button type="button" class="chip" data-filter="invention">Inventions</button>
+          <button type="button" class="chip" data-filter="avatar">Avatar items</button>
+          <button type="button" class="chip" data-filter="event">Events</button>
         </div>
-        <div id="reportList"></div>
+        <div class="field" style="margin-top:12px">
+          <select id="reportStatusFilter" aria-label="Report status">
+            <option value="open" selected>Open reports</option>
+            <option value="actioned">Actioned</option>
+            <option value="dismissed">Dismissed</option>
+            <option value="all">All reports</option>
+          </select>
+        </div>
+        <div id="reportList" style="margin-top:14px"></div>
         <p class="note empty-note" id="queueNote"></p>
       </section>
 
@@ -375,7 +416,7 @@
   <section id="tab-images" role="tabpanel" hidden>
     <section class="panel">
       <h2>Images</h2>
-      <p class="page-sub" style="margin-top:-8px">Reported photos awaiting review.</p>
+      <p class="page-sub" style="margin-top:-8px">Newest photos first — reported photos are pinned to the top.</p>
       <div class="feed-grid" id="imageGrid" style="margin-top:16px"></div>
       <p class="note empty-note" id="imageNote" role="status"></p>
     </section>
@@ -411,7 +452,17 @@
 
   </div><!-- /modMain -->
 
-  <p class="note" style="margin-top:22px;text-align:center">Design prototype with sample data — actions are not wired to the server yet.</p>
+  <p class="note" style="margin-top:22px;text-align:center">Live moderation panel — every action is written to the audit log.</p>
+</div>
+
+<div class="modal-overlay" id="modModal" hidden>
+  <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+      <h2 id="modalTitle" style="margin:0">Details</h2>
+      <button type="button" class="btn ghost small" id="modalClose">Close</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
 </div>
 
 <footer>rec.run is a fan-made community project and is not affiliated with or endorsed by Rec Room Inc.</footer>
@@ -420,78 +471,240 @@
 (function () {
   "use strict";
 
-  /* Design-only sample data. No server calls are made from this page. */
-  var REPORTS = [
-    { id: 1, cat: "chat", label: "Chat", sev: "high", title: "Slurs in public chat", reporter: "NovaFox", reporterId: 881, target: "xXGrief3rXx", targetId: 2417, room: "^Paintball", age: "12m ago", status: "open", excerpt: "xXGrief3rXx: [message removed in real panel]\nNovaFox: reported after round 2\n\nReason: repeated slurs in voice-adjacent text chat for ~5 minutes." },
-    { id: 2, cat: "cheating", label: "Cheating", sev: "medium", title: "Flying / speed hacks", reporter: "QuietStorm", reporterId: 412, target: "SpeedyGonzales99", targetId: 1933, room: "^LaserTag", age: "38m ago", status: "open", excerpt: "Reporter clip: target crossed the map in under 2 seconds three rounds in a row.\n\nReason: movement exploits in Laser Tag." },
-    { id: 3, cat: "image", label: "Image", sev: "medium", title: "Inappropriate ShareCamera photo", reporter: "MapleMoth", reporterId: 655, target: "photo by BlinkOwl", targetId: 1204, room: "^Park", age: "1h ago", status: "reviewing", excerpt: "Photo ID 88412, uploaded to a public room wall.\n\nReason: contains text that breaks the code of conduct." },
-    { id: 4, cat: "spam", label: "Spam", sev: "low", title: "Advertising in room description", reporter: "Session", reporterId: 0, target: "free tokens room", targetId: 0, room: "^FreeTokens4U", age: "2h ago", status: "open", excerpt: "Description contains an external invite link and 'send 100 tokens, get 1000 back'.\n\nReason: scam advertising." },
-    { id: 5, cat: "chat", label: "Chat", sev: "high", title: "Repeated targeted harassment", reporter: "WaffleIron", reporterId: 729, target: "xXGrief3rXx", targetId: 2417, room: "^Paintball", age: "3h ago", status: "open", excerpt: "Following the same player across rooms and spamming their chat thread.\n\nReason: harassment campaign, 3 prior reports this week." },
-    { id: 6, cat: "griefing", label: "Griefing", sev: "medium", title: "Destroyed a shared dorm build", reporter: "Bricksmith", reporterId: 318, target: "Unlinkable", targetId: 2041, room: "a contributed dorm", age: "5h ago", status: "actioned", excerpt: "Deleted ~40 placed objects in a shared build space.\n\nAction taken: objects restored from save history, warning issued." },
-    { id: 7, cat: "spam", label: "Spam", sev: "low", title: "Bot-like friend request spam", reporter: "AutoMod", reporterId: 0, target: "acct_88123", targetId: 88123, room: "—", age: "6h ago", status: "dismissed", excerpt: "112 friend requests in 10 minutes from throwaway accounts.\n\nResolution: dismissed — handled by rate limits at signup." },
-    { id: 8, cat: "cheating", label: "Cheating", sev: "medium", title: "Aim assist / wallhack suspicion", reporter: "QuietStorm", reporterId: 412, target: "HeadshotHannah", targetId: 556, room: "^Paintball", age: "8h ago", status: "reviewing", excerpt: "Reporter clip: 14 headshots in a row through walls.\n\nReason: needs a moderator spectate to confirm." }
-  ];
+  var API = "https://ns.rec.run/modapi";
+  var SESSION_KEY = "recrun_mod_session";
 
-  var PLAYERS = [
-    { name: "xXGrief3rXx", username: "grief3r", id: 2417, meta: "Online in ^Paintball", extra: "3 prior reports · 1 warning issued", online: true, priors: 3 },
-    { name: "teco", username: "Coach", id: 1, meta: "Online in ^@teco's Dorm", extra: "Staff", online: true, priors: 0 },
-    { name: "NovaFox", username: "novafox", id: 881, meta: "Online in ^Paintball", extra: "Reporter on #1, #5", online: true, priors: 0 },
-    { name: "QuietStorm", username: "quietstorm", id: 412, meta: "Online in ^LaserTag", extra: "Reporter on #2, #8", online: true, priors: 0 },
-    { name: "MapleMoth", username: "maplemoth", id: 655, meta: "Online in ^Park", extra: "No prior reports", online: true, priors: 0 },
-    { name: "WaffleIron", username: "waffleiron", id: 729, meta: "Online — in menus", extra: "Reporter on #5", online: true, priors: 0 },
-    { name: "SpeedyGonzales99", username: "speedy99", id: 1933, meta: "Online in ^LaserTag", extra: "1 open report (#2)", online: true, priors: 1 },
-    { name: "HeadshotHannah", username: "hannahheadshots", id: 556, meta: "Offline", extra: "1 report under review (#8)", online: false, priors: 1 },
-    { name: "Bricksmith", username: "bricksmith", id: 318, meta: "Offline", extra: "Reporter on #6", online: false, priors: 0 },
-    { name: "BlinkOwl", username: "blinkowl", id: 1204, meta: "Online in ^Park", extra: "1 image report (#3)", online: true, priors: 1 }
-  ];
+  var REPORTS = [];
+  var PLAYERS = [];
+  var ROOMS = [];
+  var IMAGES = [];
+  var INVENTIONS = [];
+  var ONLINE = [];
 
-  var ONLINE = [
-    { name: "xXGrief3rXx", handle: "@grief3r", room: "^Paintball", badge: "3 reports" },
-    { name: "NovaFox", handle: "@novafox", room: "^Paintball", badge: "" },
-    { name: "QuietStorm", handle: "@quietstorm", room: "^LaserTag", badge: "" },
-    { name: "teco", handle: "@Coach", room: "^@teco's Dorm", badge: "staff" },
-    { name: "MapleMoth", handle: "@maplemoth", room: "^Park", badge: "" },
-    { name: "WaffleIron", handle: "@waffleiron", room: "Watch — browsing", badge: "" }
-  ];
+  var currentFilter = "all";
+  var currentStatus = "open";
+  var selectedId = null;
+  var draftNotes = {};
 
-  var AUDIT = [
-    { mod: "teco", action: "Removed image 88412", target: "BlinkOwl", when: "22m ago" },
-    { mod: "teco", action: "Restricted 24h (chat)", target: "xXGrief3rXx", when: "1h ago" },
-    { mod: "NovaFox", action: "Dismissed report #7", target: "acct_88123", when: "6h ago" },
-    { mod: "teco", action: "Kicked from ^LaserTag", target: "SpeedyGonzales99", when: "8h ago" }
-  ];
-
-  var ROOMS = [
-    { name: "RecCenter", creator: "Coach", id: 2, access: "Public", image: "RecCenter.jpg", visits: "128,402 visits", playing: "14 playing", reports: 0 },
-    { name: "MonkoPVP", creator: "Monko", id: 180, access: "Public", image: "sharecamera/2026-12-14/39b23e117ae0f267.jpeg", visits: "312 visits", playing: "2 playing", reports: 1 },
-    { name: "climbmonkoshouse", creator: "Monko", id: 138, access: "Public", image: "sharecamera/2026-12-09/e6fcc2fd5c5540a1.jpeg", visits: "1,204 visits", playing: "0 playing", reports: 2 },
-    { name: "@teco's Dorm", creator: "teco", id: 53, access: "Private", image: "DormRoom.jpg", visits: "Dorm", playing: "1 playing", reports: 0 },
-    { name: "WinterCenter", creator: "teco", id: 263, access: "Public", image: "sharecamera/2026-12-01/39833925-f483-4b1c-9c1f-3e0228f120c9.jpeg", visits: "88 visits", playing: "0 playing", reports: 0 },
-    { name: "FreeTokens4U", creator: "acct_88123", id: 341, access: "Unlisted", image: "DefaultRoomImage.jpg", visits: "12 visits", playing: "0 playing", reports: 4 },
-    { name: "LaserTag", creator: "Coach", id: 18, access: "Public", image: "LaserTag.jpg", visits: "54,910 visits", playing: "6 playing", reports: 0 },
-    { name: "user5967826554s_3DCharades_8809", creator: "speedy99", id: 228, access: "Public", image: "3DCharades.jpg", visits: "41 visits", playing: "3 playing", reports: 0 }
-  ];
-
-  var IMAGES = [
-    { src: "sharecamera/2026-12-23/5f67a873d0ff7d85.jpeg", author: "BlinkOwl", room: "^Park", age: "1h ago", reason: "Reported: inappropriate text visible in photo (report #3).", status: "reviewing" },
-    { src: "sharecamera/2026-12-23/2fb75265d2a061e1.jpeg", author: "grief3r", room: "^Paintball", age: "20m ago", reason: "Reported: targeted harassment in caption.", status: "open" },
-    { src: "sharecamera/2026-12-22/debbea5a28b9dc8d.jpeg", author: "novafox", room: "^Park", age: "2h ago", reason: "Reported: self-advertising watermark.", status: "open" },
-    { src: "Orientation.jpg", author: "maplemoth", room: "^Park", age: "3h ago", reason: "Pending review — no reason given yet.", status: "open" }
-  ];
-
-  var INVENTIONS = [
-    { name: "Comfy Chair Deluxe", creator: "bricksmith", price: "250 tokens", cheers: "1.2k cheers", reports: 0, reason: "" },
-    { name: "Golden Trophy Statue", creator: "teco", price: "5,000 tokens", cheers: "3.4k cheers", reports: 0, reason: "" },
-    { name: "Working Turret", creator: "speedy99", price: "750 tokens", cheers: "890 cheers", reports: 2, reason: "Flagged: automatic aiming gameplay advantage" },
-    { name: "Dance Floor Lights", creator: "maplemoth", price: "300 tokens", cheers: "640 cheers", reports: 0, reason: "" },
-    { name: "Aimbot Turret v2", creator: "grief3r", price: "900 tokens", cheers: "12 cheers", reports: 3, reason: "Flagged: cheat device, same creator as Working Turret" },
-    { name: "Rocket Chair", creator: "novafox", price: "1,200 tokens", cheers: "2.1k cheers", reports: 0, reason: "" }
-  ];
-
-  var STATUS_LABELS = { open: "Open", reviewing: "Reviewing", actioned: "Actioned", dismissed: "Dismissed" };
+  var STATUS_LABELS = { open: "Open", reviewing: "Reviewing", actioned: "Actioned", dismissed: "Dismissed", clear: "Clear" };
 
   function identicon(name) {
     return "https://ns.rec.run/img/identicon2/" + encodeURIComponent(name) + ".png";
+  }
+
+  function imgUrl(key) {
+    if (!key) return identicon("recrun");
+    return "https://ns.rec.run/img/" + String(key).split("/").map(encodeURIComponent).join("/");
+  }
+
+  function fmtInt(n) {
+    return Number(n || 0).toLocaleString("en-US");
+  }
+
+  function debounce(fn, ms) {
+    var t = null;
+    return function () {
+      clearTimeout(t);
+      t = setTimeout(fn, ms);
+    };
+  }
+
+  /* ---- Session + API ---- */
+  function modSession() {
+    try {
+      var raw = localStorage.getItem(SESSION_KEY);
+      var s = raw ? JSON.parse(raw) : null;
+      return s && s.access_token ? s : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveSession(token, discordId) {
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        access_token: token,
+        discord_id: discordId || "",
+        saved_at: Date.now()
+      }));
+    } catch (e) {}
+  }
+
+  function api(path, options) {
+    options = options || {};
+    var s = modSession();
+    if (!s) return Promise.reject(new Error("not signed in"));
+    var headers = { Authorization: "Bearer " + s.access_token };
+    if (options.body) headers["Content-Type"] = "application/json";
+    return fetch(API + path, {
+      method: options.method || "GET",
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) {
+          var e = new Error(data.error || ("Request failed (" + r.status + ")"));
+          e.status = r.status;
+          throw e;
+        }
+        return data;
+      });
+    });
+  }
+
+  function handleAuthError(err) {
+    if (err && err.status === 401) {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      document.getElementById("modMain").hidden = true;
+      showGate("Your session is no longer valid. Please sign in again.");
+    }
+  }
+
+  function failNote(noteEl, err, prefix) {
+    handleAuthError(err);
+    if (noteEl) {
+      noteEl.textContent = (prefix || "Something went wrong: ") + (err && err.message ? err.message : err);
+    }
+  }
+
+  function refreshAll() {
+    loadSummary();
+    loadReports();
+    loadPlayers();
+    loadRooms();
+    loadImages();
+    loadInventions();
+    loadOnline();
+    loadAudit();
+  }
+
+  /* ---- Modal (confirmations + detail views) ---- */
+  var modalEl = document.getElementById("modModal");
+  var modalTitle = document.getElementById("modalTitle");
+  var modalBody = document.getElementById("modalBody");
+  var modalResolve = null;
+
+  function showModal(title, buildFn) {
+    modalTitle.textContent = title;
+    modalBody.innerHTML = "";
+    if (buildFn) buildFn(modalBody);
+    modalEl.hidden = false;
+  }
+
+  function closeModal(result) {
+    modalEl.hidden = true;
+    if (modalResolve) {
+      var r = modalResolve;
+      modalResolve = null;
+      r(result || { confirmed: false });
+    }
+  }
+
+  document.getElementById("modalClose").addEventListener("click", function () {
+    closeModal({ confirmed: false });
+  });
+  modalEl.addEventListener("click", function (e) {
+    if (e.target === modalEl) closeModal({ confirmed: false });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !modalEl.hidden) closeModal({ confirmed: false });
+  });
+
+  function confirmAction(opts) {
+    return new Promise(function (resolve) {
+      modalResolve = resolve;
+      showModal(opts.title, function (body) {
+        var p = document.createElement("p");
+        p.className = "note";
+        p.style.marginTop = "0";
+        p.textContent = opts.text;
+        body.appendChild(p);
+
+        var select = null;
+        if (opts.options) {
+          var label = document.createElement("label");
+          label.htmlFor = "modalSelect";
+          label.textContent = opts.selectLabel || "Duration";
+          label.style.cssText = "display:block;margin:14px 0 8px;font-size:18px;color:var(--muted)";
+          body.appendChild(label);
+          select = document.createElement("select");
+          select.id = "modalSelect";
+          select.className = "select-input";
+          opts.options.forEach(function (pair) {
+            var o = document.createElement("option");
+            o.value = pair[1];
+            o.textContent = pair[0];
+            select.appendChild(o);
+          });
+          body.appendChild(select);
+        }
+
+        var actions = document.createElement("div");
+        actions.className = "detail-actions";
+        var cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "btn small ghost";
+        cancel.textContent = "Cancel";
+        cancel.addEventListener("click", function () { closeModal({ confirmed: false }); });
+        var confirmBtn = document.createElement("button");
+        confirmBtn.type = "button";
+        confirmBtn.className = "btn small " + (opts.danger ? "danger" : "alt");
+        confirmBtn.textContent = opts.confirmLabel || "Confirm";
+        confirmBtn.addEventListener("click", function () {
+          var mins = select ? parseInt(select.value, 10) || 0 : 0;
+          closeModal({ confirmed: true, durationMinutes: mins });
+        });
+        actions.appendChild(cancel);
+        actions.appendChild(confirmBtn);
+        body.appendChild(actions);
+      });
+    });
+  }
+
+  var BAN_OPTIONS = [
+    ["24 hours", 1440],
+    ["7 days", 10080],
+    ["30 days", 43200],
+    ["Permanent", 0]
+  ];
+  var RESTRICT_OPTIONS = [
+    ["24 hours", 1440],
+    ["7 days", 10080],
+    ["30 days", 43200],
+    ["No expiry", 0]
+  ];
+
+  function detailRows(body, rows) {
+    rows.forEach(function (row) {
+      if (row[1] === null || row[1] === undefined || row[1] === "") return;
+      var line = document.createElement("p");
+      line.className = "meta-line";
+      line.style.marginTop = "8px";
+      var b = document.createElement("b");
+      b.textContent = row[0] + ": ";
+      line.appendChild(b);
+      line.appendChild(document.createTextNode(String(row[1])));
+      body.appendChild(line);
+    });
+  }
+
+  function showDetails(title, imgSrc, rows, extra) {
+    showModal(title, function (body) {
+      if (imgSrc) {
+        var img = document.createElement("img");
+        img.className = "modal-img";
+        img.alt = "";
+        img.src = imgSrc;
+        body.appendChild(img);
+      }
+      detailRows(body, rows);
+      if (extra) {
+        var ev = document.createElement("div");
+        ev.className = "evidence";
+        ev.textContent = extra;
+        body.appendChild(ev);
+      }
+    });
   }
 
   /* ---- Tabs ---- */
@@ -510,32 +723,60 @@
     });
   });
 
+  /* ---- Summary ---- */
+  function loadSummary() {
+    return api("/summary").then(function (d) {
+      document.getElementById("statOpen").textContent = d.openReports;
+      document.getElementById("statActioned").textContent = d.actionedToday;
+      document.getElementById("statOnline").textContent = d.onlinePlayers;
+      document.getElementById("statBans").textContent = d.activeBans;
+    }).catch(function (err) { handleAuthError(err); });
+  }
+
   /* ---- Reports ---- */
   var list = document.getElementById("reportList");
   var detailTitle = document.getElementById("detailTitle");
   var detailBody = document.getElementById("detailBody");
   var queueNote = document.getElementById("queueNote");
-  var currentFilter = "all";
-  var selectedId = null;
 
   function badge(status) {
     var span = document.createElement("span");
-    span.className = "badge" + (status === "open" ? " open" : status === "dismissed" ? " dismissed" : status === "actioned" ? " done" : "");
+    var cls = "badge";
+    if (status === "open") cls += " open";
+    else if (status === "dismissed" || status === "clear") cls += " dismissed";
+    else if (status === "actioned") cls += " done";
+    span.className = cls;
     span.textContent = STATUS_LABELS[status] || status;
     return span;
   }
 
-  function priorReports(targetId) {
-    if (!targetId) return 0;
-    return REPORTS.filter(function (x) { return x.targetId === targetId && x.status !== "dismissed"; }).length;
+  function loadReports() {
+    queueNote.textContent = "Loading reports…";
+    return api("/reports?kind=" + encodeURIComponent(currentFilter) +
+      "&status=" + encodeURIComponent(currentStatus)).then(function (data) {
+      REPORTS = data.reports || [];
+      renderReports();
+      var keep = REPORTS.filter(function (x) { return x.id === selectedId; })[0];
+      if (keep) selectReport(keep.id);
+      else if (REPORTS.length) selectReport(REPORTS[0].id);
+      else {
+        selectedId = null;
+        detailTitle.textContent = "Report details";
+        detailBody.innerHTML = "";
+        var p = document.createElement("p");
+        p.className = "note";
+        p.textContent = "No reports here. Pick a different filter, or enjoy the quiet.";
+        detailBody.appendChild(p);
+      }
+    }).catch(function (err) {
+      list.innerHTML = "";
+      failNote(queueNote, err, "Couldn't load reports: ");
+    });
   }
 
   function renderReports() {
     list.innerHTML = "";
-    var shown = 0;
     REPORTS.forEach(function (r) {
-      if (currentFilter !== "all" && r.cat !== currentFilter) return;
-      shown++;
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "report sev-" + r.sev + (r.id === selectedId ? " selected" : "");
@@ -558,7 +799,7 @@
       title.textContent = r.title;
       var when = document.createElement("span");
       when.className = "when";
-      when.textContent = r.age;
+      when.textContent = r.age || "";
       top.appendChild(title);
       top.appendChild(badge(r.status));
       top.appendChild(when);
@@ -572,14 +813,13 @@
       var by = document.createElement("span");
       by.textContent = "by @" + r.reporter + (r.reporterId ? " (#" + r.reporterId + ")" : "");
       var cat = document.createElement("span");
-      cat.textContent = r.label;
+      cat.textContent = r.label + (r.category && r.category !== "Unknown" ? " · " + r.category : "");
       meta.appendChild(by);
       meta.appendChild(cat);
-      var priors = priorReports(r.targetId);
-      if (priors > 1) {
+      if (r.priors > 1) {
         var pb = document.createElement("span");
         pb.className = "badge prior";
-        pb.textContent = priors + " reports on this player";
+        pb.textContent = r.priors + " reports on this player";
         meta.appendChild(pb);
       }
 
@@ -592,20 +832,39 @@
       btn.addEventListener("click", function () { selectReport(r.id); });
       list.appendChild(btn);
     });
-    queueNote.textContent = shown
-      ? "Showing " + shown + " sample report" + (shown === 1 ? "" : "s") + "."
-      : "No sample reports in this filter.";
+    queueNote.textContent = REPORTS.length
+      ? "Showing " + REPORTS.length + " report" + (REPORTS.length === 1 ? "" : "s") + "."
+      : (currentStatus === "open" && currentFilter === "all"
+        ? "No open reports — the queue is clear."
+        : "No reports match this filter.");
   }
 
-  function demoNote(text) {
-    var note = detailBody.querySelector(".note.demo-note");
+  function detailNote(text, isError) {
+    var note = detailBody.querySelector(".note.action-note");
     if (!note) {
       note = document.createElement("p");
-      note.className = "note demo-note";
+      note.className = "note action-note";
       note.setAttribute("role", "status");
       detailBody.appendChild(note);
     }
     note.textContent = text;
+    if (isError) note.classList.add("bad");
+    else note.classList.remove("bad");
+  }
+
+  function doReportAction(r, action, noteText, durationMinutes) {
+    detailNote("Working…");
+    return api("/reports/" + r.id + "/action", {
+      method: "POST",
+      body: { action: action, note: noteText || "", durationMinutes: durationMinutes || 0 }
+    }).then(function (data) {
+      detailNote(data.message || "Done.");
+      if (draftNotes[r.id] !== undefined) delete draftNotes[r.id];
+      refreshAll();
+    }).catch(function (err) {
+      failNote(null, err, "");
+      detailNote("Failed: " + (err && err.message ? err.message : err), true);
+    });
   }
 
   function selectReport(id) {
@@ -626,9 +885,9 @@
     var tb = document.createElement("b");
     tb.textContent = r.target;
     var ts = document.createElement("span");
-    var priorsNow = priorReports(r.targetId);
     ts.textContent = (r.targetId ? "account #" + r.targetId + " · " : "") + r.room +
-      (priorsNow > 1 ? " · " + priorsNow + " reports on this player" : "");
+      (r.priors > 1 ? " · " + r.priors + " reports on this player" : "") +
+      (r.banned ? " · BANNED" : "");
     tnm.appendChild(tb); tnm.appendChild(ts);
     targetCard.appendChild(timg); targetCard.appendChild(tnm);
     detailBody.appendChild(targetCard);
@@ -636,7 +895,14 @@
     var meta = document.createElement("p");
     meta.className = "meta-line";
     meta.style.marginTop = "14px";
-    meta.textContent = "@" + r.reporter + " reported this in " + r.room + " · " + r.age + " · " + (STATUS_LABELS[r.status] || r.status);
+    var metaParts = [
+      "@" + r.reporter + " reported this in " + r.room,
+      r.category || "",
+      r.age || "",
+      STATUS_LABELS[r.status] || r.status
+    ].filter(Boolean);
+    if (r.modBy) metaParts.push("Actioned by @" + r.modBy + (r.modAction ? " (" + r.modAction + ")" : ""));
+    meta.textContent = metaParts.join(" · ");
     detailBody.appendChild(meta);
 
     var ev = document.createElement("div");
@@ -644,18 +910,32 @@
     ev.textContent = r.excerpt;
     detailBody.appendChild(ev);
 
+    var links = document.createElement("div");
+    links.style.marginTop = "12px";
+    links.style.display = "flex";
+    links.style.flexWrap = "wrap";
+    links.style.gap = "8px 18px";
     if (r.reporterId) {
       var reporterLink = document.createElement("a");
       reporterLink.href = "#";
-      reporterLink.textContent = "View reporter profile (demo)";
-      reporterLink.style.display = "inline-block";
-      reporterLink.style.marginTop = "12px";
+      reporterLink.textContent = "View reporter profile";
       reporterLink.addEventListener("click", function (e) {
         e.preventDefault();
-        demoNote("Design only — profile links are not wired up.");
+        openPlayerProfile(r.reporterId);
       });
-      detailBody.appendChild(reporterLink);
+      links.appendChild(reporterLink);
     }
+    if (r.targetId && r.targetKind && (r.targetKind === "player" || r.targetKind === "chat")) {
+      var targetLink = document.createElement("a");
+      targetLink.href = "#";
+      targetLink.textContent = "View player profile";
+      targetLink.addEventListener("click", function (e) {
+        e.preventDefault();
+        openPlayerProfile(r.targetId);
+      });
+      links.appendChild(targetLink);
+    }
+    if (links.childNodes.length) detailBody.appendChild(links);
 
     var label = document.createElement("label");
     label.htmlFor = "modNote";
@@ -666,29 +946,71 @@
     var noteInput = document.createElement("input");
     noteInput.id = "modNote";
     noteInput.type = "text";
-    noteInput.placeholder = "Internal note — not shown to players";
+    noteInput.placeholder = "Internal note — saved with the action";
+    noteInput.value = draftNotes[r.id] || r.modNote || "";
     noteInput.style.cssText = "width:100%;padding:11px 14px;border:3px solid var(--line);border-radius:14px;background:var(--bg);color:var(--fg);font-family:inherit;font-size:17px;outline:none";
+    noteInput.addEventListener("input", function () { draftNotes[r.id] = noteInput.value; });
     detailBody.appendChild(noteInput);
 
     var actions = document.createElement("div");
     actions.className = "detail-actions";
-    [
-      ["Dismiss", "ghost", "Report marked dismissed (demo — nothing was sent to the server)."],
-      ["Warn player", "alt", "Warning flow would open here (demo)."],
-      ["Delete content", "ghost", "Content deletion would happen here (demo)."],
-      ["Ban player", "danger", "Ban flow would open here (demo)."]
-    ].forEach(function (pair) {
+    function addBtn(text, cls, handler) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "btn small" + (pair[1] ? " " + pair[1] : "");
-      b.textContent = pair[0];
-      b.addEventListener("click", function () { demoNote(pair[2]); });
+      b.className = "btn small" + (cls ? " " + cls : "");
+      b.textContent = text;
+      b.addEventListener("click", handler);
       actions.appendChild(b);
-    });
+      return b;
+    }
+
+    if (r.status === "open") {
+      addBtn("Dismiss", "ghost", function () {
+        doReportAction(r, "dismiss", noteInput.value.trim(), 0);
+      });
+    }
+    if (r.targetId) {
+      addBtn("Warn player", "alt", function () {
+        doReportAction(r, "warn", noteInput.value.trim(), 0);
+      });
+    }
+    var deleteLabels = {
+      chat: "Delete message",
+      image: "Delete image",
+      invention: "Delete invention",
+      avatar: "Delete avatar item",
+      event: "Delete event"
+    };
+    if (deleteLabels[r.targetKind]) {
+      addBtn(deleteLabels[r.targetKind], "ghost", function () {
+        confirmAction({
+          title: deleteLabels[r.targetKind],
+          text: "This permanently deletes the reported content (" + r.target + "). This can't be undone.",
+          confirmLabel: deleteLabels[r.targetKind],
+          danger: true
+        }).then(function (res) {
+          if (res.confirmed) doReportAction(r, "delete-content", noteInput.value.trim(), 0);
+        });
+      });
+    }
+    if (r.targetId) {
+      addBtn(r.banned ? "Ban player (already banned)" : "Ban player", "danger", function () {
+        confirmAction({
+          title: "Ban " + r.target,
+          text: "The player will be blocked from signing in (or kicked immediately if online) for the chosen duration. Their existing sessions are revoked.",
+          confirmLabel: "Ban player",
+          danger: true,
+          selectLabel: "Ban duration",
+          options: BAN_OPTIONS
+        }).then(function (res) {
+          if (res.confirmed) doReportAction(r, "ban", noteInput.value.trim(), res.durationMinutes);
+        });
+      });
+    }
     detailBody.appendChild(actions);
 
     var note = document.createElement("p");
-    note.className = "note demo-note";
+    note.className = "note action-note";
     note.setAttribute("role", "status");
     detailBody.appendChild(note);
 
@@ -701,23 +1023,181 @@
     document.querySelectorAll("#filterChips .chip").forEach(function (c) { c.classList.remove("active"); });
     chip.classList.add("active");
     currentFilter = chip.getAttribute("data-filter");
-    renderReports();
+    loadReports();
   });
 
-  /* ---- Players lookup grid ---- */
+  document.getElementById("reportStatusFilter").addEventListener("change", function (e) {
+    currentStatus = e.target.value;
+    loadReports();
+  });
+
+  /* ---- Players ---- */
   var playerGrid = document.getElementById("playerGrid");
   var playerNote = document.getElementById("playerNote");
   var lookupInput = document.getElementById("lookupInput");
 
-  function renderPlayers() {
-    var q = lookupInput.value.trim().toLowerCase();
-    playerGrid.innerHTML = "";
-    var shown = 0;
-    PLAYERS.forEach(function (p) {
-      var hay = (p.name + " " + p.username + " " + p.id).toLowerCase();
-      if (q && hay.indexOf(q) === -1) return;
-      shown++;
+  function playerAction(id, action, opts, noteEl) {
+    opts = opts || {};
+    noteEl = noteEl || playerNote;
+    noteEl.textContent = "Working…";
+    return api("/players/" + id + "/action", {
+      method: "POST",
+      body: { action: action, note: opts.note || "", durationMinutes: opts.durationMinutes || 0 }
+    }).then(function (data) {
+      noteEl.textContent = data.message || "Done.";
+      refreshAll();
+    }).catch(function (err) {
+      failNote(noteEl, err, "Action failed: ");
+    });
+  }
 
+  function askPlayerAction(p, action, noteEl) {
+    noteEl = noteEl || playerNote;
+    if (action === "kick") {
+      confirmAction({
+        title: "Kick " + p.name,
+        text: p.name + " will be removed from their current room.",
+        confirmLabel: "Kick player",
+        danger: false
+      }).then(function (res) {
+        if (res.confirmed) playerAction(p.id, "kick", {}, noteEl);
+      });
+    } else if (action === "restrict") {
+      confirmAction({
+        title: "Restrict " + p.name,
+        text: "Adds a restriction to @" + p.username + "'s account. The player can still sign in, but the restriction shows on their account and can be removed in the legacy admin panel.",
+        confirmLabel: "Restrict player",
+        danger: false,
+        selectLabel: "Restriction duration",
+        options: RESTRICT_OPTIONS
+      }).then(function (res) {
+        if (res.confirmed) playerAction(p.id, "restrict", { durationMinutes: res.durationMinutes }, noteEl);
+      });
+    } else if (action === "ban" && p.banned) {
+      confirmAction({
+        title: "Unban " + p.name,
+        text: "This clears @" + p.username + "'s active ban(s). They'll be able to sign in again.",
+        confirmLabel: "Unban player",
+        danger: false
+      }).then(function (res) {
+        if (res.confirmed) playerAction(p.id, "unban", {}, noteEl);
+      });
+    } else if (action === "ban") {
+      confirmAction({
+        title: "Ban " + p.name,
+        text: "@" + p.username + " will be blocked from signing in for the chosen duration. If they're online they'll be kicked and their sessions revoked.",
+        confirmLabel: "Ban player",
+        danger: true,
+        selectLabel: "Ban duration",
+        options: BAN_OPTIONS
+      }).then(function (res) {
+        if (res.confirmed) playerAction(p.id, "ban", { durationMinutes: res.durationMinutes }, noteEl);
+      });
+    }
+  }
+
+  function openPlayerProfile(id) {
+    showModal("Player details", function (body) {
+      var p = document.createElement("p");
+      p.className = "note";
+      p.style.marginTop = "0";
+      p.textContent = "Loading…";
+      body.appendChild(p);
+    });
+    api("/players/" + id).then(function (data) {
+      var pl = data.player || {};
+      showModal("Player details", function (body) {
+        var img = document.createElement("img");
+        img.className = "modal-img";
+        img.alt = "";
+        img.src = pl.profileImage ? imgUrl(pl.profileImage) : identicon(pl.name || id);
+        img.style.maxWidth = "220px";
+        body.appendChild(img);
+        detailRows(body, [
+          ["Display name", pl.name],
+          ["Username", pl.username ? "@" + pl.username : ""],
+          ["Account ID", pl.id],
+          ["Status", [pl.meta, pl.extra].filter(Boolean).join(" · ")],
+          ["Prior reports", pl.priors],
+          ["Warnings", pl.warnings],
+          ["Restrictions", pl.restrictions],
+          ["Created", pl.createdAt],
+          ["Junior account", pl.isJunior ? "yes" : "no"]
+        ]);
+
+        var h = document.createElement("h3");
+        h.style.margin = "20px 0 8px";
+        h.textContent = "Reports on this player";
+        body.appendChild(h);
+        if (!data.reports || !data.reports.length) {
+          var n1 = document.createElement("p");
+          n1.className = "note";
+          n1.style.marginTop = "0";
+          n1.textContent = "No reports.";
+          body.appendChild(n1);
+        }
+        (data.reports || []).forEach(function (r) {
+          var line = document.createElement("p");
+          line.className = "meta-line";
+          line.style.marginTop = "6px";
+          line.textContent = "#" + r.id + " — " + r.title + " (" + r.status + ")";
+          body.appendChild(line);
+        });
+
+        if (data.warnings && data.warnings.length) {
+          var h2 = document.createElement("h3");
+          h2.style.margin = "20px 0 8px";
+          h2.textContent = "Warnings issued";
+          body.appendChild(h2);
+          data.warnings.forEach(function (w) {
+            var line = document.createElement("p");
+            line.className = "meta-line";
+            line.style.marginTop = "6px";
+            line.textContent = "#" + w.id + " — " + (w.reason || "(no reason given)");
+            body.appendChild(line);
+          });
+        }
+        if (data.restrictions && data.restrictions.length) {
+          var h3 = document.createElement("h3");
+          h3.style.margin = "20px 0 8px";
+          h3.textContent = "Active restrictions";
+          body.appendChild(h3);
+          data.restrictions.forEach(function (r) {
+            var line = document.createElement("p");
+            line.className = "meta-line";
+            line.style.marginTop = "6px";
+            line.textContent = (r.name || "Restriction") + (r.description ? " — " + r.description : "") +
+              " (until " + (r.endDate || "no expiry") + ")";
+            body.appendChild(line);
+          });
+        }
+      });
+    }).catch(function (err) {
+      handleAuthError(err);
+      showModal("Player details", function (body) {
+        var p = document.createElement("p");
+        p.className = "note bad";
+        p.style.marginTop = "0";
+        p.textContent = "Couldn't load this player: " + (err && err.message ? err.message : err);
+        body.appendChild(p);
+      });
+    });
+  }
+
+  function loadPlayers() {
+    var q = lookupInput.value.trim();
+    return api("/players?q=" + encodeURIComponent(q)).then(function (data) {
+      PLAYERS = data.players || [];
+      renderPlayers();
+    }).catch(function (err) {
+      playerGrid.innerHTML = "";
+      failNote(playerNote, err, "Couldn't load players: ");
+    });
+  }
+
+  function renderPlayers() {
+    playerGrid.innerHTML = "";
+    PLAYERS.forEach(function (p) {
       var card = document.createElement("div");
       card.className = "player-card" + (p.online ? "" : " offline");
 
@@ -726,7 +1206,7 @@
       var img = document.createElement("img");
       img.className = "pfp";
       img.alt = "";
-      img.src = identicon(p.name);
+      img.src = p.profileImage ? imgUrl(p.profileImage) : identicon(p.name);
       var dot = document.createElement("span");
       dot.className = "presence-dot" + (p.online ? "" : " off");
       dot.setAttribute("aria-label", p.online ? "online" : "offline");
@@ -750,7 +1230,14 @@
       body.appendChild(handle);
       body.appendChild(meta);
       body.appendChild(extra);
-      if (p.priors > 0) {
+      if (p.banned) {
+        var bb = document.createElement("span");
+        bb.className = "badge prior";
+        bb.style.alignSelf = "flex-start";
+        bb.style.marginTop = "4px";
+        bb.textContent = "Banned";
+        body.appendChild(bb);
+      } else if (p.priors > 0) {
         var pb = document.createElement("span");
         pb.className = "badge prior";
         pb.style.alignSelf = "flex-start";
@@ -761,67 +1248,82 @@
 
       var acts = document.createElement("div");
       acts.className = "acts";
-      [
-        ["Profile", "ghost"],
-        ["Kick", "ghost"],
-        ["Restrict", "alt"],
-        ["Ban", "danger"]
-      ].forEach(function (pair) {
+      function addBtn(text, cls, handler) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "btn small" + (pair[1] ? " " + pair[1] : "");
-        btn.textContent = pair[0];
-        btn.addEventListener("click", function () {
-          playerNote.textContent = pair[0] + " for @" + p.username + " is decorative in this mock.";
-        });
+        btn.className = "btn small" + (cls ? " " + cls : "");
+        btn.textContent = text;
+        btn.addEventListener("click", handler);
         acts.appendChild(btn);
-      });
+      }
+      addBtn("Profile", "ghost", function () { openPlayerProfile(p.id); });
+      if (p.online) addBtn("Kick", "ghost", function () { askPlayerAction(p, "kick", playerNote); });
+      addBtn("Restrict", "alt", function () { askPlayerAction(p, "restrict", playerNote); });
+      if (p.banned) {
+        addBtn("Unban", "alt", function () { askPlayerAction(p, "ban", playerNote); });
+      } else {
+        addBtn("Ban", "danger", function () { askPlayerAction(p, "ban", playerNote); });
+      }
       body.appendChild(acts);
       card.appendChild(body);
       playerGrid.appendChild(card);
     });
-    playerNote.textContent = shown
-      ? "Showing " + shown + " sample player" + (shown === 1 ? "" : "s") + " — demo directory, nothing is queried on the server."
-      : "No demo players match that search.";
+    playerNote.textContent = PLAYERS.length
+      ? "Showing " + PLAYERS.length + " player" + (PLAYERS.length === 1 ? "" : "s") + "."
+      : "No players match that search.";
   }
 
-  lookupInput.addEventListener("input", renderPlayers);
-  document.getElementById("lookupBtn").addEventListener("click", renderPlayers);
+  var debouncedPlayers = debounce(loadPlayers, 250);
+  lookupInput.addEventListener("input", debouncedPlayers);
+  document.getElementById("lookupBtn").addEventListener("click", loadPlayers);
   lookupInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); renderPlayers(); }
+    if (e.key === "Enter") { e.preventDefault(); loadPlayers(); }
   });
 
-  /* ---- Rooms / Images / Inventions ---- */
-  function imgUrl(key) {
-    return "https://ns.rec.run/img/" + String(key).split("/").map(encodeURIComponent).join("/");
-  }
-
-  function accessBadge(access) {
-    var span = document.createElement("span");
-    span.className = "badge" + (access === "Private" ? " private" : access === "Unlisted" ? " unlisted" : "");
-    span.textContent = access;
-    return span;
-  }
-
-  function demoAction(btn, noteEl, label) {
-    btn.addEventListener("click", function () {
-      noteEl.textContent = label + " is decorative in this mock.";
-    });
-  }
-
+  /* ---- Rooms ---- */
   var roomGrid = document.getElementById("roomGrid");
   var roomNote = document.getElementById("roomNote");
   var roomSearchInput = document.getElementById("roomSearchInput");
 
-  function renderRooms() {
-    var q = roomSearchInput.value.trim().toLowerCase();
-    roomGrid.innerHTML = "";
-    var shown = 0;
-    ROOMS.forEach(function (r) {
-      var hay = (r.name + " " + r.creator + " " + r.id).toLowerCase();
-      if (q && hay.indexOf(q) === -1) return;
-      shown++;
+  function roomAction(r, action) {
+    var isDelete = action === "delete";
+    confirmAction({
+      title: (isDelete ? "Delete " : action === "unlist" ? "Unlist " : "Re-list ") + r.name,
+      text: isDelete
+        ? "This permanently deletes " + r.name + " and every record tied to it (subrooms, saves, interactions). This can't be undone."
+        : action === "unlist"
+          ? r.name + " will become unlisted: reachable by direct link/room key, but hidden from public lists and search."
+          : r.name + " will become public again.",
+      confirmLabel: isDelete ? "Delete room" : action === "unlist" ? "Unlist room" : "Make public",
+      danger: isDelete
+    }).then(function (res) {
+      if (!res.confirmed) return;
+      roomNote.textContent = "Working…";
+      var body = { action: action, note: "" };
+      if (isDelete) body.confirm = true;
+      return api("/rooms/" + r.id + "/action", { method: "POST", body: body }).then(function (data) {
+        roomNote.textContent = data.message || "Done.";
+        refreshAll();
+      }).catch(function (err) {
+        failNote(roomNote, err, "Room action failed: ");
+      });
+    });
+  }
 
+  function loadRooms() {
+    var q = roomSearchInput.value.trim();
+    return api("/rooms?q=" + encodeURIComponent(q)).then(function (data) {
+      ROOMS = data.rooms || [];
+      renderRooms();
+    }).catch(function (err) {
+      roomGrid.innerHTML = "";
+      failNote(roomNote, err, "Couldn't load rooms: ");
+    });
+  }
+
+  function renderRooms() {
+    roomGrid.innerHTML = "";
+    ROOMS.forEach(function (r) {
       var card = document.createElement("div");
       card.className = "room-card";
       var img = document.createElement("img");
@@ -835,7 +1337,8 @@
       b.textContent = r.name;
       var meta = document.createElement("span");
       meta.className = "meta-line";
-      meta.textContent = "by @" + r.creator + " · " + r.visits + " · " + r.playing;
+      var visitsText = r.isDorm ? "Dorm" : fmtInt(r.visits) + " visits";
+      meta.textContent = "by @" + r.creator + " · " + visitsText + " · " + fmtInt(r.playing) + " playing";
       body.appendChild(b);
       body.appendChild(meta);
       card.appendChild(body);
@@ -852,27 +1355,84 @@
       var spacer = document.createElement("span");
       spacer.className = "spacer";
       acts.appendChild(spacer);
-      [["View", "ghost"], ["Unlist", "ghost"], ["Delete", "danger"]].forEach(function (pair) {
+
+      function addBtn(text, cls, handler) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "btn small" + (pair[1] ? " " + pair[1] : "");
-        btn.textContent = pair[0];
-        demoAction(btn, roomNote, pair[0] + " for " + r.name);
+        btn.className = "btn small" + (cls ? " " + cls : "");
+        btn.textContent = text;
+        btn.addEventListener("click", handler);
         acts.appendChild(btn);
+      }
+      addBtn("View", "ghost", function () {
+        showDetails("Room details", imgUrl(r.image), [
+          ["Name", r.name],
+          ["Creator", "@" + r.creator + " (#" + r.creatorId + ")"],
+          ["Access", r.access],
+          ["Visits", r.isDorm ? "Dorm" : fmtInt(r.visits)],
+          ["Playing now", r.playing],
+          ["Reports", r.reports],
+          ["Created", r.createdAt],
+          ["Room ID", r.id]
+        ], r.description || "");
       });
+      if (!r.isDorm) {
+        if (r.access === "Public") {
+          addBtn("Unlist", "ghost", function () { roomAction(r, "unlist"); });
+        } else if (r.access === "Unlisted") {
+          addBtn("Re-list", "ghost", function () { roomAction(r, "list"); });
+        }
+        addBtn("Delete", "danger", function () { roomAction(r, "delete"); });
+      }
       card.appendChild(acts);
       roomGrid.appendChild(card);
     });
-    roomNote.textContent = shown
-      ? "Showing " + shown + " sample room" + (shown === 1 ? "" : "s") + " — demo directory."
-      : "No demo rooms match that search.";
+    roomNote.textContent = ROOMS.length
+      ? "Showing " + ROOMS.length + " room" + (ROOMS.length === 1 ? "" : "s") + " — reported and busy rooms first."
+      : "No rooms match that search.";
   }
 
-  roomSearchInput.addEventListener("input", renderRooms);
-  document.getElementById("roomSearchBtn").addEventListener("click", renderRooms);
+  var debouncedRooms = debounce(loadRooms, 250);
+  roomSearchInput.addEventListener("input", debouncedRooms);
+  document.getElementById("roomSearchBtn").addEventListener("click", loadRooms);
+  roomSearchInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); loadRooms(); }
+  });
 
+  /* ---- Images ---- */
   var imageGrid = document.getElementById("imageGrid");
   var imageNote = document.getElementById("imageNote");
+
+  function imageAction(im, action) {
+    var isRemove = action === "remove";
+    confirmAction({
+      title: isRemove ? "Remove image" : "Dismiss reports",
+      text: isRemove
+        ? "This permanently removes image #" + im.id + " by @" + im.author + " from the server."
+        : "All open reports on image #" + im.id + " will be marked dismissed.",
+      confirmLabel: isRemove ? "Remove image" : "Dismiss reports",
+      danger: isRemove
+    }).then(function (res) {
+      if (!res.confirmed) return;
+      imageNote.textContent = "Working…";
+      return api("/images/" + im.id + "/action", { method: "POST", body: { action: action, note: "" } }).then(function (data) {
+        imageNote.textContent = data.message || "Done.";
+        refreshAll();
+      }).catch(function (err) {
+        failNote(imageNote, err, "Image action failed: ");
+      });
+    });
+  }
+
+  function loadImages() {
+    return api("/images").then(function (data) {
+      IMAGES = data.images || [];
+      renderImages();
+    }).catch(function (err) {
+      imageGrid.innerHTML = "";
+      failNote(imageNote, err, "Couldn't load images: ");
+    });
+  }
 
   function renderImages() {
     imageGrid.innerHTML = "";
@@ -893,29 +1453,77 @@
       bar.className = "photo-bar";
       var who = document.createElement("span");
       who.className = "who";
-      who.textContent = "by @" + im.author + " · " + im.room + " · " + im.age;
+      who.textContent = "by @" + im.author + " · " + im.room + (im.age ? " · " + im.age : "");
       bar.appendChild(who);
       bar.appendChild(badge(im.status));
       card.appendChild(bar);
 
       var acts = document.createElement("div");
       acts.className = "mod-acts";
-      [["View", "ghost"], ["Remove image", "danger"]].forEach(function (pair) {
+      function addBtn(text, cls, handler) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "btn small" + (pair[1] ? " " + pair[1] : "");
-        btn.textContent = pair[0];
-        demoAction(btn, imageNote, pair[0] + " for @" + im.author + "'s photo");
+        btn.className = "btn small" + (cls ? " " + cls : "");
+        btn.textContent = text;
+        btn.addEventListener("click", handler);
         acts.appendChild(btn);
+      }
+      addBtn("View", "ghost", function () {
+        showDetails("Image #" + im.id, imgUrl(im.src), [
+          ["Author", "@" + im.author + " (#" + im.authorId + ")"],
+          ["Room", im.room],
+          ["Uploaded", im.age || im.createdAt],
+          ["Cheers", im.cheers],
+          ["Reports", im.reports],
+          ["Status", STATUS_LABELS[im.status] || im.status]
+        ], im.description || im.reason || "");
       });
+      if (im.reports > 0 && im.status === "open") {
+        addBtn("Dismiss reports", "ghost", function () { imageAction(im, "dismiss-reports"); });
+      }
+      addBtn("Remove image", "danger", function () { imageAction(im, "remove"); });
       card.appendChild(acts);
       imageGrid.appendChild(card);
     });
-    imageNote.textContent = "Sample reported photos — removal is decorative in this mock.";
+    imageNote.textContent = IMAGES.length
+      ? "Showing " + IMAGES.length + " newest photo" + (IMAGES.length === 1 ? "" : "s") + " — reported photos are pinned first."
+      : "No images on the server yet.";
   }
 
+  /* ---- Inventions ---- */
   var inventionGrid = document.getElementById("inventionGrid");
   var inventionNote = document.getElementById("inventionNote");
+
+  function inventionAction(inv, action) {
+    var isTakedown = action === "takedown";
+    confirmAction({
+      title: isTakedown ? "Takedown invention" : "Dismiss reports",
+      text: isTakedown
+        ? "This permanently removes “" + inv.name + "” by @" + inv.creator + " from the server."
+        : "All open reports on “" + inv.name + "” will be marked dismissed.",
+      confirmLabel: isTakedown ? "Takedown" : "Dismiss reports",
+      danger: isTakedown
+    }).then(function (res) {
+      if (!res.confirmed) return;
+      inventionNote.textContent = "Working…";
+      return api("/inventions/" + inv.id + "/action", { method: "POST", body: { action: action, note: "" } }).then(function (data) {
+        inventionNote.textContent = data.message || "Done.";
+        refreshAll();
+      }).catch(function (err) {
+        failNote(inventionNote, err, "Invention action failed: ");
+      });
+    });
+  }
+
+  function loadInventions() {
+    return api("/inventions").then(function (data) {
+      INVENTIONS = data.inventions || [];
+      renderInventions();
+    }).catch(function (err) {
+      inventionGrid.innerHTML = "";
+      failNote(inventionNote, err, "Couldn't load inventions: ");
+    });
+  }
 
   function renderInventions() {
     inventionGrid.innerHTML = "";
@@ -924,16 +1532,16 @@
       card.className = "room-card";
       var img = document.createElement("img");
       img.alt = "";
-      img.src = identicon(inv.name);
+      img.src = inv.image ? imgUrl(inv.image) : identicon(inv.name || inv.id);
       card.appendChild(img);
 
       var body = document.createElement("div");
       body.className = "room-body";
       var b = document.createElement("b");
-      b.textContent = inv.name;
+      b.textContent = inv.name || ("Invention #" + inv.id);
       var meta = document.createElement("span");
       meta.className = "meta-line";
-      meta.textContent = "by @" + inv.creator + " · " + inv.price + " · " + inv.cheers;
+      meta.textContent = "by @" + inv.creator + " · " + (inv.priceLabel || inv.price) + " · " + (inv.cheersLabel || inv.cheers);
       body.appendChild(b);
       body.appendChild(meta);
       if (inv.reason) {
@@ -956,84 +1564,139 @@
       var spacer = document.createElement("span");
       spacer.className = "spacer";
       acts.appendChild(spacer);
-      [["View", "ghost"], ["Takedown", "danger"]].forEach(function (pair) {
+
+      function addBtn(text, cls, handler) {
         var btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "btn small" + (pair[1] ? " " + pair[1] : "");
-        btn.textContent = pair[0];
-        demoAction(btn, inventionNote, pair[0] + " for " + inv.name);
+        btn.className = "btn small" + (cls ? " " + cls : "");
+        btn.textContent = text;
+        btn.addEventListener("click", handler);
         acts.appendChild(btn);
+      }
+      addBtn("View", "ghost", function () {
+        showDetails(inv.name || ("Invention #" + inv.id), inv.image ? imgUrl(inv.image) : "", [
+          ["Creator", "@" + inv.creator + " (#" + inv.creatorId + ")"],
+          ["Price", inv.priceLabel || inv.price],
+          ["Cheers", inv.cheersLabel || inv.cheers],
+          ["Published", inv.published ? "yes" : "no"],
+          ["Reports", inv.reports],
+          ["Created", inv.createdAt],
+          ["Invention ID", inv.id]
+        ], inv.description || "");
       });
+      if (inv.reports > 0) {
+        addBtn("Dismiss reports", "ghost", function () { inventionAction(inv, "dismiss-reports"); });
+      }
+      addBtn("Takedown", "danger", function () { inventionAction(inv, "takedown"); });
       card.appendChild(acts);
       inventionGrid.appendChild(card);
     });
-    inventionNote.textContent = "Sample inventions — takedowns are decorative in this mock.";
+    inventionNote.textContent = INVENTIONS.length
+      ? "Showing " + INVENTIONS.length + " invention" + (INVENTIONS.length === 1 ? "" : "s") + "."
+      : "No inventions on the server yet.";
   }
 
   /* ---- Online ---- */
   var onlineList = document.getElementById("onlineList");
-  ONLINE.forEach(function (p) {
-    var row = document.createElement("div");
-    row.className = "person";
-    var img = document.createElement("img");
-    img.alt = "";
-    img.src = identicon(p.name);
-    var nm = document.createElement("div");
-    nm.className = "nm";
-    var b = document.createElement("b");
-    b.textContent = p.name;
-    var span = document.createElement("span");
-    span.textContent = p.handle + " · " + p.room + (p.badge ? " · " + p.badge : "");
-    nm.appendChild(b); nm.appendChild(span);
-    var kick = document.createElement("button");
-    kick.type = "button";
-    kick.className = "btn small ghost kick-btn";
-    kick.textContent = "Kick";
-    kick.addEventListener("click", function () {
-      document.getElementById("onlineNote").textContent = "Kick for @" + p.handle.replace("@", "") + " is decorative in this mock.";
+  var onlineNote = document.getElementById("onlineNote");
+
+  function loadOnline() {
+    return api("/online").then(function (data) {
+      ONLINE = data.players || [];
+      renderOnline();
+    }).catch(function (err) {
+      onlineList.innerHTML = "";
+      failNote(onlineNote, err, "Couldn't load online players: ");
     });
-    row.appendChild(img); row.appendChild(nm); row.appendChild(kick);
-    onlineList.appendChild(row);
-  });
+  }
+
+  function renderOnline() {
+    onlineList.innerHTML = "";
+    ONLINE.forEach(function (p) {
+      var row = document.createElement("div");
+      row.className = "person";
+      var img = document.createElement("img");
+      img.alt = "";
+      img.src = p.profileImage ? imgUrl(p.profileImage) : identicon(p.name);
+      var nm = document.createElement("div");
+      nm.className = "nm";
+      var b = document.createElement("b");
+      b.textContent = p.name;
+      var span = document.createElement("span");
+      span.textContent = p.handle + " · " + p.room + (p.badge ? " · " + p.badge : "");
+      nm.appendChild(b); nm.appendChild(span);
+      var kick = document.createElement("button");
+      kick.type = "button";
+      kick.className = "btn small ghost kick-btn";
+      kick.textContent = "Kick";
+      kick.addEventListener("click", function () {
+        askPlayerAction({ id: p.accountId, name: p.name, username: p.handle.replace(/^@/, "") }, "kick", onlineNote);
+      });
+      row.appendChild(img); row.appendChild(nm); row.appendChild(kick);
+      onlineList.appendChild(row);
+    });
+    onlineNote.textContent = ONLINE.length
+      ? "Showing " + ONLINE.length + " online player" + (ONLINE.length === 1 ? "" : "s") + "."
+      : "Nobody is online right now.";
+  }
 
   /* ---- Audit ---- */
   var auditBody = document.getElementById("auditBody");
-  AUDIT.forEach(function (row) {
-    var tr = document.createElement("tr");
-    [row.mod, row.action, row.target, row.when].forEach(function (cell) {
+
+  function loadAudit() {
+    return api("/audit").then(function (data) {
+      auditBody.innerHTML = "";
+      var rows = data.audit || [];
+      if (!rows.length) {
+        var tr0 = document.createElement("tr");
+        var td0 = document.createElement("td");
+        td0.colSpan = 4;
+        td0.textContent = "No moderation actions yet — actions taken here (and in the legacy admin panel) will appear below.";
+        tr0.appendChild(td0);
+        auditBody.appendChild(tr0);
+        return;
+      }
+      rows.forEach(function (row) {
+        var tr = document.createElement("tr");
+        [row.mod, row.action, row.target, row.when].forEach(function (cell) {
+          var td = document.createElement("td");
+          td.textContent = cell || "";
+          tr.appendChild(td);
+        });
+        auditBody.appendChild(tr);
+      });
+    }).catch(function (err) {
+      handleAuthError(err);
+      auditBody.innerHTML = "";
+      var tr = document.createElement("tr");
       var td = document.createElement("td");
-      td.textContent = cell;
+      td.colSpan = 4;
+      td.textContent = "Couldn't load the audit log: " + (err && err.message ? err.message : err);
       tr.appendChild(td);
+      auditBody.appendChild(tr);
     });
-    auditBody.appendChild(tr);
-  });
+  }
 
   function startPanel() {
     document.getElementById("modMain").hidden = false;
-    renderReports();
-    selectReport(1);
-    renderPlayers();
-    renderRooms();
-    renderImages();
-    renderInventions();
+    refreshAll();
   }
 
   /* ---- Session gate: the panel only renders for an authorized moderator ---- */
-  var SESSION_KEY = "recrun_mod_session";
-  function modSession() {
-    try {
-      var raw = localStorage.getItem(SESSION_KEY);
-      var s = raw ? JSON.parse(raw) : null;
-      return s && s.access_token ? s : null;
-    } catch (e) {
-      return null;
-    }
-  }
   function showGate(message) {
     document.getElementById("modGate").hidden = false;
+    document.getElementById("modMain").hidden = true;
     if (message) document.getElementById("gateNote").textContent = message;
   }
+
   (function gateInit() {
+    // Pick up a token fragment if we were landed on directly
+    // (e.g. /mod/mod.html#access_token=...), then scrub the URL.
+    var hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+    if (hash.get("access_token")) {
+      saveSession(hash.get("access_token"), hash.get("discord_id") || "");
+      history.replaceState(null, "", location.pathname + location.search);
+    }
     var session = modSession();
     if (!session) {
       showGate("Sign in with Discord to access the moderation panel.");
