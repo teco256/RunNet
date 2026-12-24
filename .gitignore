@@ -4,6 +4,7 @@
 /static/photon.json
 /static/discord.json
 /static/voice.json
+/static/mod_discord_allowlist.json
 /recrun
 *.tmp
 __pycache__/
