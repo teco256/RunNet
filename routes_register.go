@@ -26,6 +26,7 @@ func registerAll(r *Router) {
 	registerMatch(r.Group("/match"))
 	registerModeration(r.Group("/moderation"))
 	registerModauth(r.Group("/modauth"))
+	registerModpanel(r.Group("/mod"))
 	registerNotify(r.Group("/notify"))
 	registerPlayersettings(r.Group("/playersettings"))
 	registerPlatformnotifications(r.Group("/platformnotifications"))

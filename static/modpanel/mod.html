@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moderation | rec.run</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Changa+One:ital@0;1&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+  /* Moderation-panel additions, built on the site.css tokens/classes. */
+  :focus-visible { outline: 3px solid var(--a); outline-offset: 2px; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+    margin: 4px 0 22px;
+  }
+  .stat-card {
+    padding: 16px 18px 14px;
+    border: 3px solid var(--line);
+    border-radius: 14px;
+    background: var(--soft);
+  }
+  .stat-card b {
+    display: block;
+    font-weight: 400;
+    font-size: 34px;
+    line-height: 1;
+    color: var(--c);
+  }
+  .stat-card span { display: block; margin-top: 6px; font-size: 14px; color: var(--faint); }
+  .stat-card.warn b { color: var(--a); }
+
+  .tab-bar {
+    position: sticky;
+    top: 12px;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    margin-bottom: 20px;
+    border: 3px solid var(--line);
+    border-radius: 14px;
+    background: rgba(9, 19, 26, 0.94);
+    backdrop-filter: blur(6px);
+  }
+  .tab-bar .chip { font-size: 18px; padding: 9px 22px; }
+
+  .mod-layout {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 22px;
+    align-items: start;
+  }
+  .detail-panel { position: sticky; top: 92px; }
+
+  #reportList {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 680px;
+    overflow-y: auto;
+    padding-right: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  #reportList::-webkit-scrollbar { width: 8px; }
+  #reportList::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
+
+  .report {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    color: var(--fg);
+    padding: 14px 16px 13px 18px;
+    border: 2px solid var(--line);
+    border-left-width: 7px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s, background 0.15s;
+  }
+  .report:hover { border-color: var(--c); transform: translateY(-1px); }
+  .report.selected { border-color: var(--a); background: rgba(255, 179, 0, 0.08); }
+  .report.sev-high { border-left-color: #ff8080; }
+  .report.sev-medium { border-left-color: var(--a); }
+  .report.sev-low { border-left-color: var(--c); }
+  .report-main { display: flex; gap: 12px; align-items: flex-start; }
+  .report-ava {
+    width: 46px; height: 46px; flex: none;
+    border-radius: 50%; object-fit: cover; background: var(--n);
+  }
+  .report-head { flex: 1; min-width: 0; }
+  .report-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .report-top b { font-weight: 400; font-size: 19px; }
+  .report-top .when { margin-left: auto; font-size: 14px; color: var(--faint); white-space: nowrap; }
+  .report-body {
+    margin: 6px 0 0;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--faint);
+  }
+  .badge {
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    background: rgba(0, 202, 255, 0.12);
+    color: var(--c);
+    white-space: nowrap;
+  }
+  .badge.open { background: rgba(255, 179, 0, 0.18); color: var(--a); }
+  .badge.done { background: rgba(61, 255, 138, 0.14); color: #3dff8a; }
+  .badge.dismissed { background: rgba(255, 255, 255, 0.08); color: var(--faint); }
+  .badge.prior { background: rgba(255, 128, 128, 0.16); color: #ff8080; }
+
+  .target-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .target-card img { width: 44px; height: 44px; flex: none; border-radius: 50%; object-fit: cover; background: var(--n); }
+  .target-card .nm { min-width: 0; line-height: 1.2; }
+  .target-card .nm b { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .target-card .nm span { display: block; font-size: 14px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .evidence {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border: 2px solid var(--line);
+    border-radius: 11px;
+    background: var(--bg);
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+
+  .btn.danger { background: #ff6b6b; color: #2f0d0d; box-shadow: 0 5px 0 #a83a3a; }
+  .btn.danger:hover { box-shadow: 0 7px 0 #a83a3a; }
+  .btn.danger:active { box-shadow: 0 1px 0 #a83a3a; }
+  .btn.ghost:hover.danger-hover { border-color: #ff8080; color: #ff8080; }
+
+  .mod-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
+  .mod-table th {
+    text-align: left; color: var(--faint); font-weight: 400; font-size: 14px;
+    padding: 6px 8px; border-bottom: 2px solid var(--line);
+  }
+  .mod-table td {
+    padding: 10px 8px; border-bottom: 1px solid rgba(0, 202, 255, 0.14);
+    color: var(--muted); vertical-align: top;
+  }
+  .mod-table td:first-child { color: var(--fg); white-space: nowrap; }
+  .empty-note { margin-top: 14px; }
+
+  /* Player lookup grid: big pfp on top, name/handle underneath. */
+  .player-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+  }
+  .player-card {
+    border: 3px solid var(--line);
+    border-radius: 14px;
+    background: var(--soft);
+    overflow: hidden;
+    min-width: 0;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .player-card:hover { border-color: var(--c); transform: translateY(-2px); }
+  .pfp-wrap { position: relative; }
+  .player-card img.pfp {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    background: var(--n);
+  }
+  .player-card.offline img.pfp { filter: grayscale(75%); opacity: 0.75; }
+  .presence-dot {
+    position: absolute;
+    right: 10px; bottom: 10px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    border: 3px solid var(--bg);
+    background: #3dff8a;
+  }
+  .presence-dot.off { background: #50606b; }
+  .player-card .body {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 10px 12px 12px; min-width: 0;
+  }
+  .player-card b {
+    font-weight: 400; font-size: 19px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .player-card .handle {
+    font-size: 14px; color: var(--faint);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .player-card .meta {
+    font-size: 13px; color: var(--muted);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .player-card .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .player-card .acts .btn { padding: 7px 12px; font-size: 15px; border-radius: 10px; }
+
+  .person .kick-btn:hover { border-color: #ff8080; color: #ff8080; }
+
+  .discord-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 22px;
+    border: 0;
+    border-radius: 14px;
+    background: #5865f2;
+    color: #fff;
+    font-family: inherit;
+    font-size: 20px;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #3c4ab5;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .discord-btn:hover { transform: translateY(-2px); box-shadow: 0 7px 0 #3c4ab5; }
+  .discord-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #3c4ab5; }
+
+  .badge.private { background: rgba(255, 179, 0, 0.18); color: var(--a); }
+  .badge.unlisted { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+
+  .room-card .mod-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px 14px;
+  }
+  .room-card .mod-acts .btn { padding: 7px 12px; font-size: 15px; border-radius: 10px; }
+  .room-card .mod-acts .spacer { flex: 1; }
+
+  .photo .mod-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 12px 12px;
+  }
+  .photo .mod-acts .btn { padding: 7px 12px; font-size: 15px; border-radius: 10px; }
+
+  @media (max-width: 760px) {
+    .mod-layout { grid-template-columns: 1fr; }
+    .detail-panel { position: static; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="/">rec.run</a>
+    <div class="navright">
+      <a class="link" href="#">Friends</a>
+      <a class="link" href="#">Chat</a>
+      <a class="link" href="#">Rooms</a>
+      <a class="link" href="#">Players</a>
+      <a class="link" href="#">Feed</a>
+      <a class="link" href="https://discord.gg/fW3w2Ttcqh" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </nav>
+
+  <header class="page-head">
+    <h1 class="page-title">Moderation</h1>
+    <p class="page-sub">Reports, players, and recent actions.</p>
+  </header>
+
+  <section class="panel" id="modGate" hidden style="max-width:520px;margin:0 auto 22px">
+    <h2>Moderators only</h2>
+    <p class="note" id="gateNote" style="margin-top:0">Sign in with Discord to access the moderation panel.</p>
+    <div class="detail-actions">
+      <a class="discord-btn" href="https://ns.rec.run/modauth/discord/login">Sign in with Discord</a>
+      <a class="btn ghost small" href="./">Back to sign-in page</a>
+    </div>
+  </section>
+
+  <div id="modMain" hidden>
+  <div class="stat-grid" aria-label="Moderation summary">
+    <div class="stat-card warn"><b>14</b><span>Open reports</span></div>
+    <div class="stat-card"><b>6</b><span>Actioned today</span></div>
+    <div class="stat-card"><b>23</b><span>Players online</span></div>
+    <div class="stat-card"><b>9</b><span>Active bans</span></div>
+  </div>
+
+  <div class="chips tab-bar" id="tabBar" role="tablist" aria-label="Moderation sections">
+    <button type="button" class="chip active" data-tab="reports" role="tab" aria-selected="true">Reports</button>
+    <button type="button" class="chip" data-tab="players" role="tab" aria-selected="false">Players</button>
+    <button type="button" class="chip" data-tab="rooms" role="tab" aria-selected="false">Rooms</button>
+    <button type="button" class="chip" data-tab="images" role="tab" aria-selected="false">Images</button>
+    <button type="button" class="chip" data-tab="inventions" role="tab" aria-selected="false">Inventions</button>
+    <button type="button" class="chip" data-tab="online" role="tab" aria-selected="false">Online</button>
+    <button type="button" class="chip" data-tab="audit" role="tab" aria-selected="false">Audit log</button>
+  </div>
+
+  <section id="tab-reports" role="tabpanel">
+    <div class="mod-layout">
+      <section class="panel" aria-label="Reports queue">
+        <h2>Reports</h2>
+        <div class="chips" id="filterChips" role="group" aria-label="Filter reports">
+          <button type="button" class="chip active" data-filter="all">All</button>
+          <button type="button" class="chip" data-filter="chat">Chat</button>
+          <button type="button" class="chip" data-filter="cheating">Cheating</button>
+          <button type="button" class="chip" data-filter="image">Images</button>
+          <button type="button" class="chip" data-filter="spam">Spam</button>
+          <button type="button" class="chip" data-filter="griefing">Griefing</button>
+        </div>
+        <div id="reportList"></div>
+        <p class="note empty-note" id="queueNote"></p>
+      </section>
+
+      <section class="panel detail-panel" aria-label="Report details">
+        <h2 id="detailTitle">Report details</h2>
+        <div id="detailBody">
+          <p class="note">Pick a report from the queue to see its details and actions here.</p>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section id="tab-players" role="tabpanel" hidden>
+    <section class="panel">
+      <h2>Player lookup</h2>
+      <div class="field" style="margin-top:0">
+        <input id="lookupInput" type="search" placeholder="Search by display name, username, or account id…" aria-label="Search players">
+        <button class="btn alt small" id="lookupBtn" type="button">Search</button>
+      </div>
+      <div class="player-grid" id="playerGrid"></div>
+      <p class="note empty-note" id="playerNote" role="status"></p>
+    </section>
+  </section>
+
+  <section id="tab-rooms" role="tabpanel" hidden>
+    <section class="panel">
+      <h2>Rooms</h2>
+      <div class="field" style="margin-top:0">
+        <input id="roomSearchInput" type="search" placeholder="Search rooms by name or creator…" aria-label="Search rooms">
+        <button class="btn alt small" id="roomSearchBtn" type="button">Search</button>
+      </div>
+      <div class="grid rooms-grid" id="roomGrid" style="margin-top:18px"></div>
+      <p class="note empty-note" id="roomNote" role="status"></p>
+    </section>
+  </section>
+
+  <section id="tab-images" role="tabpanel" hidden>
+    <section class="panel">
+      <h2>Images</h2>
+      <p class="page-sub" style="margin-top:-8px">Reported photos awaiting review.</p>
+      <div class="feed-grid" id="imageGrid" style="margin-top:16px"></div>
+      <p class="note empty-note" id="imageNote" role="status"></p>
+    </section>
+  </section>
+
+  <section id="tab-inventions" role="tabpanel" hidden>
+    <section class="panel">
+      <h2>Inventions</h2>
+      <div class="grid rooms-grid" id="inventionGrid"></div>
+      <p class="note empty-note" id="inventionNote" role="status"></p>
+    </section>
+  </section>
+
+  <section id="tab-online" role="tabpanel" hidden>
+    <section class="panel">
+      <h2>Online now</h2>
+      <div class="people" id="onlineList"></div>
+      <p class="note empty-note" id="onlineNote" role="status"></p>
+    </section>
+  </section>
+
+  <section id="tab-audit" role="tabpanel" hidden>
+    <section class="panel">
+      <h2>Recent actions</h2>
+      <table class="mod-table">
+        <thead>
+          <tr><th>Moderator</th><th>Action</th><th>Target</th><th>When</th></tr>
+        </thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </section>
+  </section>
+
+  </div><!-- /modMain -->
+
+  <p class="note" style="margin-top:22px;text-align:center">Design prototype with sample data — actions are not wired to the server yet.</p>
+</div>
+
+<footer>rec.run is a fan-made community project and is not affiliated with or endorsed by Rec Room Inc.</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* Design-only sample data. No server calls are made from this page. */
+  var REPORTS = [
+    { id: 1, cat: "chat", label: "Chat", sev: "high", title: "Slurs in public chat", reporter: "NovaFox", reporterId: 881, target: "xXGrief3rXx", targetId: 2417, room: "^Paintball", age: "12m ago", status: "open", excerpt: "xXGrief3rXx: [message removed in real panel]\nNovaFox: reported after round 2\n\nReason: repeated slurs in voice-adjacent text chat for ~5 minutes." },
+    { id: 2, cat: "cheating", label: "Cheating", sev: "medium", title: "Flying / speed hacks", reporter: "QuietStorm", reporterId: 412, target: "SpeedyGonzales99", targetId: 1933, room: "^LaserTag", age: "38m ago", status: "open", excerpt: "Reporter clip: target crossed the map in under 2 seconds three rounds in a row.\n\nReason: movement exploits in Laser Tag." },
+    { id: 3, cat: "image", label: "Image", sev: "medium", title: "Inappropriate ShareCamera photo", reporter: "MapleMoth", reporterId: 655, target: "photo by BlinkOwl", targetId: 1204, room: "^Park", age: "1h ago", status: "reviewing", excerpt: "Photo ID 88412, uploaded to a public room wall.\n\nReason: contains text that breaks the code of conduct." },
+    { id: 4, cat: "spam", label: "Spam", sev: "low", title: "Advertising in room description", reporter: "Session", reporterId: 0, target: "free tokens room", targetId: 0, room: "^FreeTokens4U", age: "2h ago", status: "open", excerpt: "Description contains an external invite link and 'send 100 tokens, get 1000 back'.\n\nReason: scam advertising." },
+    { id: 5, cat: "chat", label: "Chat", sev: "high", title: "Repeated targeted harassment", reporter: "WaffleIron", reporterId: 729, target: "xXGrief3rXx", targetId: 2417, room: "^Paintball", age: "3h ago", status: "open", excerpt: "Following the same player across rooms and spamming their chat thread.\n\nReason: harassment campaign, 3 prior reports this week." },
+    { id: 6, cat: "griefing", label: "Griefing", sev: "medium", title: "Destroyed a shared dorm build", reporter: "Bricksmith", reporterId: 318, target: "Unlinkable", targetId: 2041, room: "a contributed dorm", age: "5h ago", status: "actioned", excerpt: "Deleted ~40 placed objects in a shared build space.\n\nAction taken: objects restored from save history, warning issued." },
+    { id: 7, cat: "spam", label: "Spam", sev: "low", title: "Bot-like friend request spam", reporter: "AutoMod", reporterId: 0, target: "acct_88123", targetId: 88123, room: "—", age: "6h ago", status: "dismissed", excerpt: "112 friend requests in 10 minutes from throwaway accounts.\n\nResolution: dismissed — handled by rate limits at signup." },
+    { id: 8, cat: "cheating", label: "Cheating", sev: "medium", title: "Aim assist / wallhack suspicion", reporter: "QuietStorm", reporterId: 412, target: "HeadshotHannah", targetId: 556, room: "^Paintball", age: "8h ago", status: "reviewing", excerpt: "Reporter clip: 14 headshots in a row through walls.\n\nReason: needs a moderator spectate to confirm." }
+  ];
+
+  var PLAYERS = [
+    { name: "xXGrief3rXx", username: "grief3r", id: 2417, meta: "Online in ^Paintball", extra: "3 prior reports · 1 warning issued", online: true, priors: 3 },
+    { name: "teco", username: "Coach", id: 1, meta: "Online in ^@teco's Dorm", extra: "Staff", online: true, priors: 0 },
+    { name: "NovaFox", username: "novafox", id: 881, meta: "Online in ^Paintball", extra: "Reporter on #1, #5", online: true, priors: 0 },
+    { name: "QuietStorm", username: "quietstorm", id: 412, meta: "Online in ^LaserTag", extra: "Reporter on #2, #8", online: true, priors: 0 },
+    { name: "MapleMoth", username: "maplemoth", id: 655, meta: "Online in ^Park", extra: "No prior reports", online: true, priors: 0 },
+    { name: "WaffleIron", username: "waffleiron", id: 729, meta: "Online — in menus", extra: "Reporter on #5", online: true, priors: 0 },
+    { name: "SpeedyGonzales99", username: "speedy99", id: 1933, meta: "Online in ^LaserTag", extra: "1 open report (#2)", online: true, priors: 1 },
+    { name: "HeadshotHannah", username: "hannahheadshots", id: 556, meta: "Offline", extra: "1 report under review (#8)", online: false, priors: 1 },
+    { name: "Bricksmith", username: "bricksmith", id: 318, meta: "Offline", extra: "Reporter on #6", online: false, priors: 0 },
+    { name: "BlinkOwl", username: "blinkowl", id: 1204, meta: "Online in ^Park", extra: "1 image report (#3)", online: true, priors: 1 }
+  ];
+
+  var ONLINE = [
+    { name: "xXGrief3rXx", handle: "@grief3r", room: "^Paintball", badge: "3 reports" },
+    { name: "NovaFox", handle: "@novafox", room: "^Paintball", badge: "" },
+    { name: "QuietStorm", handle: "@quietstorm", room: "^LaserTag", badge: "" },
+    { name: "teco", handle: "@Coach", room: "^@teco's Dorm", badge: "staff" },
+    { name: "MapleMoth", handle: "@maplemoth", room: "^Park", badge: "" },
+    { name: "WaffleIron", handle: "@waffleiron", room: "Watch — browsing", badge: "" }
+  ];
+
+  var AUDIT = [
+    { mod: "teco", action: "Removed image 88412", target: "BlinkOwl", when: "22m ago" },
+    { mod: "teco", action: "Restricted 24h (chat)", target: "xXGrief3rXx", when: "1h ago" },
+    { mod: "NovaFox", action: "Dismissed report #7", target: "acct_88123", when: "6h ago" },
+    { mod: "teco", action: "Kicked from ^LaserTag", target: "SpeedyGonzales99", when: "8h ago" }
+  ];
+
+  var ROOMS = [
+    { name: "RecCenter", creator: "Coach", id: 2, access: "Public", image: "RecCenter.jpg", visits: "128,402 visits", playing: "14 playing", reports: 0 },
+    { name: "MonkoPVP", creator: "Monko", id: 180, access: "Public", image: "sharecamera/2026-12-14/39b23e117ae0f267.jpeg", visits: "312 visits", playing: "2 playing", reports: 1 },
+    { name: "climbmonkoshouse", creator: "Monko", id: 138, access: "Public", image: "sharecamera/2026-12-09/e6fcc2fd5c5540a1.jpeg", visits: "1,204 visits", playing: "0 playing", reports: 2 },
+    { name: "@teco's Dorm", creator: "teco", id: 53, access: "Private", image: "DormRoom.jpg", visits: "Dorm", playing: "1 playing", reports: 0 },
+    { name: "WinterCenter", creator: "teco", id: 263, access: "Public", image: "sharecamera/2026-12-01/39833925-f483-4b1c-9c1f-3e0228f120c9.jpeg", visits: "88 visits", playing: "0 playing", reports: 0 },
+    { name: "FreeTokens4U", creator: "acct_88123", id: 341, access: "Unlisted", image: "DefaultRoomImage.jpg", visits: "12 visits", playing: "0 playing", reports: 4 },
+    { name: "LaserTag", creator: "Coach", id: 18, access: "Public", image: "LaserTag.jpg", visits: "54,910 visits", playing: "6 playing", reports: 0 },
+    { name: "user5967826554s_3DCharades_8809", creator: "speedy99", id: 228, access: "Public", image: "3DCharades.jpg", visits: "41 visits", playing: "3 playing", reports: 0 }
+  ];
+
+  var IMAGES = [
+    { src: "sharecamera/2026-12-23/5f67a873d0ff7d85.jpeg", author: "BlinkOwl", room: "^Park", age: "1h ago", reason: "Reported: inappropriate text visible in photo (report #3).", status: "reviewing" },
+    { src: "sharecamera/2026-12-23/2fb75265d2a061e1.jpeg", author: "grief3r", room: "^Paintball", age: "20m ago", reason: "Reported: targeted harassment in caption.", status: "open" },
+    { src: "sharecamera/2026-12-22/debbea5a28b9dc8d.jpeg", author: "novafox", room: "^Park", age: "2h ago", reason: "Reported: self-advertising watermark.", status: "open" },
+    { src: "Orientation.jpg", author: "maplemoth", room: "^Park", age: "3h ago", reason: "Pending review — no reason given yet.", status: "open" }
+  ];
+
+  var INVENTIONS = [
+    { name: "Comfy Chair Deluxe", creator: "bricksmith", price: "250 tokens", cheers: "1.2k cheers", reports: 0, reason: "" },
+    { name: "Golden Trophy Statue", creator: "teco", price: "5,000 tokens", cheers: "3.4k cheers", reports: 0, reason: "" },
+    { name: "Working Turret", creator: "speedy99", price: "750 tokens", cheers: "890 cheers", reports: 2, reason: "Flagged: automatic aiming gameplay advantage" },
+    { name: "Dance Floor Lights", creator: "maplemoth", price: "300 tokens", cheers: "640 cheers", reports: 0, reason: "" },
+    { name: "Aimbot Turret v2", creator: "grief3r", price: "900 tokens", cheers: "12 cheers", reports: 3, reason: "Flagged: cheat device, same creator as Working Turret" },
+    { name: "Rocket Chair", creator: "novafox", price: "1,200 tokens", cheers: "2.1k cheers", reports: 0, reason: "" }
+  ];
+
+  var STATUS_LABELS = { open: "Open", reviewing: "Reviewing", actioned: "Actioned", dismissed: "Dismissed" };
+
+  function identicon(name) {
+    return "https://ns.rec.run/img/identicon2/" + encodeURIComponent(name) + ".png";
+  }
+
+  /* ---- Tabs ---- */
+  var tabBar = document.getElementById("tabBar");
+  tabBar.addEventListener("click", function (e) {
+    var chip = e.target.closest(".chip");
+    if (!chip) return;
+    var name = chip.getAttribute("data-tab");
+    tabBar.querySelectorAll(".chip").forEach(function (c) {
+      var on = c === chip;
+      c.classList.toggle("active", on);
+      c.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    ["reports", "players", "rooms", "images", "inventions", "online", "audit"].forEach(function (t) {
+      document.getElementById("tab-" + t).hidden = t !== name;
+    });
+  });
+
+  /* ---- Reports ---- */
+  var list = document.getElementById("reportList");
+  var detailTitle = document.getElementById("detailTitle");
+  var detailBody = document.getElementById("detailBody");
+  var queueNote = document.getElementById("queueNote");
+  var currentFilter = "all";
+  var selectedId = null;
+
+  function badge(status) {
+    var span = document.createElement("span");
+    span.className = "badge" + (status === "open" ? " open" : status === "dismissed" ? " dismissed" : status === "actioned" ? " done" : "");
+    span.textContent = STATUS_LABELS[status] || status;
+    return span;
+  }
+
+  function priorReports(targetId) {
+    if (!targetId) return 0;
+    return REPORTS.filter(function (x) { return x.targetId === targetId && x.status !== "dismissed"; }).length;
+  }
+
+  function renderReports() {
+    list.innerHTML = "";
+    var shown = 0;
+    REPORTS.forEach(function (r) {
+      if (currentFilter !== "all" && r.cat !== currentFilter) return;
+      shown++;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "report sev-" + r.sev + (r.id === selectedId ? " selected" : "");
+      btn.setAttribute("aria-pressed", r.id === selectedId ? "true" : "false");
+
+      var main = document.createElement("div");
+      main.className = "report-main";
+
+      var ava = document.createElement("img");
+      ava.className = "report-ava";
+      ava.alt = "";
+      ava.src = identicon(r.targetId || r.target);
+
+      var head = document.createElement("div");
+      head.className = "report-head";
+
+      var top = document.createElement("div");
+      top.className = "report-top";
+      var title = document.createElement("b");
+      title.textContent = r.title;
+      var when = document.createElement("span");
+      when.className = "when";
+      when.textContent = r.age;
+      top.appendChild(title);
+      top.appendChild(badge(r.status));
+      top.appendChild(when);
+
+      var body = document.createElement("p");
+      body.className = "report-body";
+      body.textContent = "Reported: " + r.target + "  ·  in " + r.room;
+
+      var meta = document.createElement("div");
+      meta.className = "report-meta";
+      var by = document.createElement("span");
+      by.textContent = "by @" + r.reporter + (r.reporterId ? " (#" + r.reporterId + ")" : "");
+      var cat = document.createElement("span");
+      cat.textContent = r.label;
+      meta.appendChild(by);
+      meta.appendChild(cat);
+      var priors = priorReports(r.targetId);
+      if (priors > 1) {
+        var pb = document.createElement("span");
+        pb.className = "badge prior";
+        pb.textContent = priors + " reports on this player";
+        meta.appendChild(pb);
+      }
+
+      head.appendChild(top);
+      head.appendChild(body);
+      head.appendChild(meta);
+      main.appendChild(ava);
+      main.appendChild(head);
+      btn.appendChild(main);
+      btn.addEventListener("click", function () { selectReport(r.id); });
+      list.appendChild(btn);
+    });
+    queueNote.textContent = shown
+      ? "Showing " + shown + " sample report" + (shown === 1 ? "" : "s") + "."
+      : "No sample reports in this filter.";
+  }
+
+  function demoNote(text) {
+    var note = detailBody.querySelector(".note.demo-note");
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "note demo-note";
+      note.setAttribute("role", "status");
+      detailBody.appendChild(note);
+    }
+    note.textContent = text;
+  }
+
+  function selectReport(id) {
+    selectedId = id;
+    var r = REPORTS.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    detailTitle.textContent = "Report #" + r.id + " — " + r.title;
+
+    detailBody.innerHTML = "";
+
+    var targetCard = document.createElement("div");
+    targetCard.className = "target-card";
+    var timg = document.createElement("img");
+    timg.alt = "";
+    timg.src = identicon(r.targetId || r.target);
+    var tnm = document.createElement("div");
+    tnm.className = "nm";
+    var tb = document.createElement("b");
+    tb.textContent = r.target;
+    var ts = document.createElement("span");
+    var priorsNow = priorReports(r.targetId);
+    ts.textContent = (r.targetId ? "account #" + r.targetId + " · " : "") + r.room +
+      (priorsNow > 1 ? " · " + priorsNow + " reports on this player" : "");
+    tnm.appendChild(tb); tnm.appendChild(ts);
+    targetCard.appendChild(timg); targetCard.appendChild(tnm);
+    detailBody.appendChild(targetCard);
+
+    var meta = document.createElement("p");
+    meta.className = "meta-line";
+    meta.style.marginTop = "14px";
+    meta.textContent = "@" + r.reporter + " reported this in " + r.room + " · " + r.age + " · " + (STATUS_LABELS[r.status] || r.status);
+    detailBody.appendChild(meta);
+
+    var ev = document.createElement("div");
+    ev.className = "evidence";
+    ev.textContent = r.excerpt;
+    detailBody.appendChild(ev);
+
+    if (r.reporterId) {
+      var reporterLink = document.createElement("a");
+      reporterLink.href = "#";
+      reporterLink.textContent = "View reporter profile (demo)";
+      reporterLink.style.display = "inline-block";
+      reporterLink.style.marginTop = "12px";
+      reporterLink.addEventListener("click", function (e) {
+        e.preventDefault();
+        demoNote("Design only — profile links are not wired up.");
+      });
+      detailBody.appendChild(reporterLink);
+    }
+
+    var label = document.createElement("label");
+    label.htmlFor = "modNote";
+    label.textContent = "Moderator note";
+    label.style.cssText = "display:block;margin:18px 0 8px;font-size:18px;color:var(--muted)";
+    detailBody.appendChild(label);
+
+    var noteInput = document.createElement("input");
+    noteInput.id = "modNote";
+    noteInput.type = "text";
+    noteInput.placeholder = "Internal note — not shown to players";
+    noteInput.style.cssText = "width:100%;padding:11px 14px;border:3px solid var(--line);border-radius:14px;background:var(--bg);color:var(--fg);font-family:inherit;font-size:17px;outline:none";
+    detailBody.appendChild(noteInput);
+
+    var actions = document.createElement("div");
+    actions.className = "detail-actions";
+    [
+      ["Dismiss", "ghost", "Report marked dismissed (demo — nothing was sent to the server)."],
+      ["Warn player", "alt", "Warning flow would open here (demo)."],
+      ["Delete content", "ghost", "Content deletion would happen here (demo)."],
+      ["Ban player", "danger", "Ban flow would open here (demo)."]
+    ].forEach(function (pair) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn small" + (pair[1] ? " " + pair[1] : "");
+      b.textContent = pair[0];
+      b.addEventListener("click", function () { demoNote(pair[2]); });
+      actions.appendChild(b);
+    });
+    detailBody.appendChild(actions);
+
+    var note = document.createElement("p");
+    note.className = "note demo-note";
+    note.setAttribute("role", "status");
+    detailBody.appendChild(note);
+
+    renderReports();
+  }
+
+  document.getElementById("filterChips").addEventListener("click", function (e) {
+    var chip = e.target.closest(".chip");
+    if (!chip) return;
+    document.querySelectorAll("#filterChips .chip").forEach(function (c) { c.classList.remove("active"); });
+    chip.classList.add("active");
+    currentFilter = chip.getAttribute("data-filter");
+    renderReports();
+  });
+
+  /* ---- Players lookup grid ---- */
+  var playerGrid = document.getElementById("playerGrid");
+  var playerNote = document.getElementById("playerNote");
+  var lookupInput = document.getElementById("lookupInput");
+
+  function renderPlayers() {
+    var q = lookupInput.value.trim().toLowerCase();
+    playerGrid.innerHTML = "";
+    var shown = 0;
+    PLAYERS.forEach(function (p) {
+      var hay = (p.name + " " + p.username + " " + p.id).toLowerCase();
+      if (q && hay.indexOf(q) === -1) return;
+      shown++;
+
+      var card = document.createElement("div");
+      card.className = "player-card" + (p.online ? "" : " offline");
+
+      var wrap = document.createElement("div");
+      wrap.className = "pfp-wrap";
+      var img = document.createElement("img");
+      img.className = "pfp";
+      img.alt = "";
+      img.src = identicon(p.name);
+      var dot = document.createElement("span");
+      dot.className = "presence-dot" + (p.online ? "" : " off");
+      dot.setAttribute("aria-label", p.online ? "online" : "offline");
+      wrap.appendChild(img); wrap.appendChild(dot);
+      card.appendChild(wrap);
+
+      var body = document.createElement("div");
+      body.className = "body";
+      var b = document.createElement("b");
+      b.textContent = p.name;
+      var handle = document.createElement("span");
+      handle.className = "handle";
+      handle.textContent = "@" + p.username + " · #" + p.id;
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = p.meta;
+      var extra = document.createElement("span");
+      extra.className = "meta";
+      extra.textContent = p.extra;
+      body.appendChild(b);
+      body.appendChild(handle);
+      body.appendChild(meta);
+      body.appendChild(extra);
+      if (p.priors > 0) {
+        var pb = document.createElement("span");
+        pb.className = "badge prior";
+        pb.style.alignSelf = "flex-start";
+        pb.style.marginTop = "4px";
+        pb.textContent = p.priors + (p.priors === 1 ? " prior report" : " prior reports");
+        body.appendChild(pb);
+      }
+
+      var acts = document.createElement("div");
+      acts.className = "acts";
+      [
+        ["Profile", "ghost"],
+        ["Kick", "ghost"],
+        ["Restrict", "alt"],
+        ["Ban", "danger"]
+      ].forEach(function (pair) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn small" + (pair[1] ? " " + pair[1] : "");
+        btn.textContent = pair[0];
+        btn.addEventListener("click", function () {
+          playerNote.textContent = pair[0] + " for @" + p.username + " is decorative in this mock.";
+        });
+        acts.appendChild(btn);
+      });
+      body.appendChild(acts);
+      card.appendChild(body);
+      playerGrid.appendChild(card);
+    });
+    playerNote.textContent = shown
+      ? "Showing " + shown + " sample player" + (shown === 1 ? "" : "s") + " — demo directory, nothing is queried on the server."
+      : "No demo players match that search.";
+  }
+
+  lookupInput.addEventListener("input", renderPlayers);
+  document.getElementById("lookupBtn").addEventListener("click", renderPlayers);
+  lookupInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); renderPlayers(); }
+  });
+
+  /* ---- Rooms / Images / Inventions ---- */
+  function imgUrl(key) {
+    return "https://ns.rec.run/img/" + String(key).split("/").map(encodeURIComponent).join("/");
+  }
+
+  function accessBadge(access) {
+    var span = document.createElement("span");
+    span.className = "badge" + (access === "Private" ? " private" : access === "Unlisted" ? " unlisted" : "");
+    span.textContent = access;
+    return span;
+  }
+
+  function demoAction(btn, noteEl, label) {
+    btn.addEventListener("click", function () {
+      noteEl.textContent = label + " is decorative in this mock.";
+    });
+  }
+
+  var roomGrid = document.getElementById("roomGrid");
+  var roomNote = document.getElementById("roomNote");
+  var roomSearchInput = document.getElementById("roomSearchInput");
+
+  function renderRooms() {
+    var q = roomSearchInput.value.trim().toLowerCase();
+    roomGrid.innerHTML = "";
+    var shown = 0;
+    ROOMS.forEach(function (r) {
+      var hay = (r.name + " " + r.creator + " " + r.id).toLowerCase();
+      if (q && hay.indexOf(q) === -1) return;
+      shown++;
+
+      var card = document.createElement("div");
+      card.className = "room-card";
+      var img = document.createElement("img");
+      img.alt = "";
+      img.src = imgUrl(r.image);
+      card.appendChild(img);
+
+      var body = document.createElement("div");
+      body.className = "room-body";
+      var b = document.createElement("b");
+      b.textContent = r.name;
+      var meta = document.createElement("span");
+      meta.className = "meta-line";
+      meta.textContent = "by @" + r.creator + " · " + r.visits + " · " + r.playing;
+      body.appendChild(b);
+      body.appendChild(meta);
+      card.appendChild(body);
+
+      var acts = document.createElement("div");
+      acts.className = "mod-acts";
+      acts.appendChild(accessBadge(r.access));
+      if (r.reports > 0) {
+        var pb = document.createElement("span");
+        pb.className = "badge prior";
+        pb.textContent = r.reports + (r.reports === 1 ? " report" : " reports");
+        acts.appendChild(pb);
+      }
+      var spacer = document.createElement("span");
+      spacer.className = "spacer";
+      acts.appendChild(spacer);
+      [["View", "ghost"], ["Unlist", "ghost"], ["Delete", "danger"]].forEach(function (pair) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn small" + (pair[1] ? " " + pair[1] : "");
+        btn.textContent = pair[0];
+        demoAction(btn, roomNote, pair[0] + " for " + r.name);
+        acts.appendChild(btn);
+      });
+      card.appendChild(acts);
+      roomGrid.appendChild(card);
+    });
+    roomNote.textContent = shown
+      ? "Showing " + shown + " sample room" + (shown === 1 ? "" : "s") + " — demo directory."
+      : "No demo rooms match that search.";
+  }
+
+  roomSearchInput.addEventListener("input", renderRooms);
+  document.getElementById("roomSearchBtn").addEventListener("click", renderRooms);
+
+  var imageGrid = document.getElementById("imageGrid");
+  var imageNote = document.getElementById("imageNote");
+
+  function renderImages() {
+    imageGrid.innerHTML = "";
+    IMAGES.forEach(function (im) {
+      var card = document.createElement("div");
+      card.className = "photo";
+      var img = document.createElement("img");
+      img.alt = "";
+      img.src = imgUrl(im.src);
+      card.appendChild(img);
+
+      var desc = document.createElement("p");
+      desc.className = "photo-desc";
+      desc.textContent = im.reason;
+      card.appendChild(desc);
+
+      var bar = document.createElement("div");
+      bar.className = "photo-bar";
+      var who = document.createElement("span");
+      who.className = "who";
+      who.textContent = "by @" + im.author + " · " + im.room + " · " + im.age;
+      bar.appendChild(who);
+      bar.appendChild(badge(im.status));
+      card.appendChild(bar);
+
+      var acts = document.createElement("div");
+      acts.className = "mod-acts";
+      [["View", "ghost"], ["Remove image", "danger"]].forEach(function (pair) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn small" + (pair[1] ? " " + pair[1] : "");
+        btn.textContent = pair[0];
+        demoAction(btn, imageNote, pair[0] + " for @" + im.author + "'s photo");
+        acts.appendChild(btn);
+      });
+      card.appendChild(acts);
+      imageGrid.appendChild(card);
+    });
+    imageNote.textContent = "Sample reported photos — removal is decorative in this mock.";
+  }
+
+  var inventionGrid = document.getElementById("inventionGrid");
+  var inventionNote = document.getElementById("inventionNote");
+
+  function renderInventions() {
+    inventionGrid.innerHTML = "";
+    INVENTIONS.forEach(function (inv) {
+      var card = document.createElement("div");
+      card.className = "room-card";
+      var img = document.createElement("img");
+      img.alt = "";
+      img.src = identicon(inv.name);
+      card.appendChild(img);
+
+      var body = document.createElement("div");
+      body.className = "room-body";
+      var b = document.createElement("b");
+      b.textContent = inv.name;
+      var meta = document.createElement("span");
+      meta.className = "meta-line";
+      meta.textContent = "by @" + inv.creator + " · " + inv.price + " · " + inv.cheers;
+      body.appendChild(b);
+      body.appendChild(meta);
+      if (inv.reason) {
+        var rs = document.createElement("span");
+        rs.className = "meta-line";
+        rs.style.color = "#ff8080";
+        rs.textContent = inv.reason;
+        body.appendChild(rs);
+      }
+      card.appendChild(body);
+
+      var acts = document.createElement("div");
+      acts.className = "mod-acts";
+      if (inv.reports > 0) {
+        var pb = document.createElement("span");
+        pb.className = "badge prior";
+        pb.textContent = inv.reports + (inv.reports === 1 ? " report" : " reports");
+        acts.appendChild(pb);
+      }
+      var spacer = document.createElement("span");
+      spacer.className = "spacer";
+      acts.appendChild(spacer);
+      [["View", "ghost"], ["Takedown", "danger"]].forEach(function (pair) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn small" + (pair[1] ? " " + pair[1] : "");
+        btn.textContent = pair[0];
+        demoAction(btn, inventionNote, pair[0] + " for " + inv.name);
+        acts.appendChild(btn);
+      });
+      card.appendChild(acts);
+      inventionGrid.appendChild(card);
+    });
+    inventionNote.textContent = "Sample inventions — takedowns are decorative in this mock.";
+  }
+
+  /* ---- Online ---- */
+  var onlineList = document.getElementById("onlineList");
+  ONLINE.forEach(function (p) {
+    var row = document.createElement("div");
+    row.className = "person";
+    var img = document.createElement("img");
+    img.alt = "";
+    img.src = identicon(p.name);
+    var nm = document.createElement("div");
+    nm.className = "nm";
+    var b = document.createElement("b");
+    b.textContent = p.name;
+    var span = document.createElement("span");
+    span.textContent = p.handle + " · " + p.room + (p.badge ? " · " + p.badge : "");
+    nm.appendChild(b); nm.appendChild(span);
+    var kick = document.createElement("button");
+    kick.type = "button";
+    kick.className = "btn small ghost kick-btn";
+    kick.textContent = "Kick";
+    kick.addEventListener("click", function () {
+      document.getElementById("onlineNote").textContent = "Kick for @" + p.handle.replace("@", "") + " is decorative in this mock.";
+    });
+    row.appendChild(img); row.appendChild(nm); row.appendChild(kick);
+    onlineList.appendChild(row);
+  });
+
+  /* ---- Audit ---- */
+  var auditBody = document.getElementById("auditBody");
+  AUDIT.forEach(function (row) {
+    var tr = document.createElement("tr");
+    [row.mod, row.action, row.target, row.when].forEach(function (cell) {
+      var td = document.createElement("td");
+      td.textContent = cell;
+      tr.appendChild(td);
+    });
+    auditBody.appendChild(tr);
+  });
+
+  function startPanel() {
+    document.getElementById("modMain").hidden = false;
+    renderReports();
+    selectReport(1);
+    renderPlayers();
+    renderRooms();
+    renderImages();
+    renderInventions();
+  }
+
+  /* ---- Session gate: the panel only renders for an authorized moderator ---- */
+  var SESSION_KEY = "recrun_mod_session";
+  function modSession() {
+    try {
+      var raw = localStorage.getItem(SESSION_KEY);
+      var s = raw ? JSON.parse(raw) : null;
+      return s && s.access_token ? s : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function showGate(message) {
+    document.getElementById("modGate").hidden = false;
+    if (message) document.getElementById("gateNote").textContent = message;
+  }
+  (function gateInit() {
+    var session = modSession();
+    if (!session) {
+      showGate("Sign in with Discord to access the moderation panel.");
+      return;
+    }
+    fetch("https://ns.rec.run/modauth/me", {
+      headers: { Authorization: "Bearer " + session.access_token }
+    }).then(function (r) {
+      if (!r.ok) throw new Error("invalid session");
+      return r.json();
+    }).then(function (me) {
+      if (!me.authorized) {
+        showGate("You're signed in as @" + (me.username || "moderator") +
+          ", but this Discord account isn't on the moderator allowlist yet. Quote your Discord ID (" +
+          (me.discordId || "") + ") to an admin.");
+        return;
+      }
+      startPanel();
+    }).catch(function () {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      showGate("Your session is no longer valid. Please sign in again.");
+    });
+  })();
+})();
+</script>
+</body>
+</html>

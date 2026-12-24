@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moderation sign in | rec.run</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Changa+One:ital@0;1&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+  /* Page-local additions on the site.css tokens (cf. signin.html's card). */
+  .login-card { max-width: 460px; margin: 40px auto 0; }
+  .discord-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 24px;
+    padding: 14px 26px;
+    border: 0;
+    border-radius: 14px;
+    background: #5865f2;
+    color: #fff;
+    font-family: inherit;
+    font-size: 20px;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #3c4ab5;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .discord-btn:hover { transform: translateY(-2px); box-shadow: 0 7px 0 #3c4ab5; }
+  .discord-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #3c4ab5; }
+  .discord-btn svg { width: 26px; height: 26px; flex: none; }
+  .who { margin: 0; font-size: 24px; color: var(--fg); }
+  .meta { margin: 10px 0 0; font-size: 15px; line-height: 1.45; color: var(--faint); }
+  .signed-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="/">rec.run</a>
+    <div class="navright">
+      <a class="link" href="#">Friends</a>
+      <a class="link" href="#">Chat</a>
+      <a class="link" href="#">Rooms</a>
+      <a class="link" href="#">Players</a>
+      <a class="link" href="#">Feed</a>
+      <a class="link" href="https://discord.gg/fW3w2Ttcqh" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </nav>
+
+  <h1>Mod <span class="n">panel</span></h1>
+  <p class="sub">Moderation tools for rec.run staff. Sign in with Discord to continue — only authorized moderators can get in.</p>
+
+  <section class="panel login-card" id="signedOut">
+    <h2>Welcome, moderator</h2>
+    <p class="note" style="margin-top:0">We use Discord sign-in so the panel knows who you are. The server stores your Discord user record and checks it against the moderator allowlist on every sign-in.</p>
+    <a class="discord-btn" id="discordLogin" href="https://ns.rec.run/modauth/discord/login">
+      <svg viewBox="0 0 127.14 96.36" aria-hidden="true" focusable="false"><path fill="currentColor" d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.06,72.06,0,0,0,45.64,0,105.13,105.13,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,67.07,112.88c1.63-3.33,3.1-6.84,4.38-10.42a75.69,75.69,0,0,1-6.14-3s.55-.4,1.09-.8a82.4,82.4,0,0,0,20.75-9.5s.57.4,1.09.8a76.31,76.31,0,0,1-6.13,3c1.28,3.58,2.75,7.09,4.38,10.42a105.77,105.77,0,0,0,66.53-32.67h0C155.68,52.6,150.27,29.7,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+      <span>Sign in with Discord</span>
+    </a>
+    <p class="note" id="note" role="status"></p>
+  </section>
+
+  <section class="panel login-card" id="signedIn" hidden>
+    <h2>You're signed in</h2>
+    <p class="who" id="who">Moderator</p>
+    <p class="meta" id="meta"></p>
+    <div class="signed-actions">
+      <a class="btn alt" id="openPanel" href="mod.html" hidden>Open moderation panel</a>
+      <button class="btn ghost" id="signout" type="button">Sign out</button>
+    </div>
+    <p class="note" id="signedNote" role="status"></p>
+  </section>
+</div>
+
+<footer>rec.run is a fan-made community project and is not affiliated with or endorsed by Rec Room Inc.</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var SERVER = "https://ns.rec.run";
+  var KEY = "recrun_mod_session";
+
+  var signedOut = document.getElementById("signedOut");
+  var signedIn = document.getElementById("signedIn");
+  var who = document.getElementById("who");
+  var meta = document.getElementById("meta");
+  var note = document.getElementById("note");
+  var signedNote = document.getElementById("signedNote");
+  var openPanel = document.getElementById("openPanel");
+
+  var ERRORS = {
+    not_authorized: "That Discord account isn't on the moderator allowlist yet. An admin can add this Discord ID: ",
+    not_configured: "Discord sign-in isn't configured on the server yet (missing client credentials).",
+    invalid_state: "That sign-in link expired. Please try again.",
+    exchange_failed: "Discord sign-in failed on the server. Please try again."
+  };
+
+  function readSession() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveSession(token, discordId) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        access_token: token,
+        discord_id: discordId || "",
+        saved_at: Date.now()
+      }));
+    } catch (e) {}
+  }
+
+  function clearSession() {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+  }
+
+  function showSignedOut(message) {
+    signedOut.hidden = false;
+    signedIn.hidden = true;
+    if (message) {
+      note.classList.add("bad");
+      note.textContent = message;
+    }
+  }
+
+  function showSignedIn(me) {
+    signedOut.hidden = true;
+    signedIn.hidden = false;
+    note.textContent = "";
+    who.textContent = "@" + (me.username || "moderator");
+    var bits = ["Discord " + me.discordId];
+    if (me.accountId) bits.push("linked account #" + me.accountId);
+    bits.push(me.authorized ? "Authorized moderator" : "Not authorized yet");
+    meta.textContent = bits.join(" · ");
+    openPanel.hidden = !me.authorized;
+    if (!me.authorized) {
+      signedNote.classList.add("bad");
+      signedNote.textContent = "You're signed in with Discord, but this account isn't on the moderator allowlist yet. Quote your Discord ID above to an admin.";
+    }
+  }
+
+  function loadMe(token) {
+    return fetch(SERVER + "/modauth/me", {
+      headers: { Authorization: "Bearer " + token }
+    }).then(function (response) {
+      if (!response.ok) throw new Error("unauthorized");
+      return response.json();
+    }).then(function (me) {
+      showSignedIn(me);
+    }).catch(function () {
+      clearSession();
+      showSignedOut("That session is no longer valid. Please sign in again.");
+    });
+  }
+
+  /* The OAuth callback redirects back here (or to the server's /modauth/done
+     page, which stores the same localStorage key) with the token in the URL
+     fragment. Pick it up, store it, and scrub the URL. */
+  var hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+  var token = hash.get("access_token");
+  var err = hash.get("error");
+  if (token) {
+    saveSession(token, hash.get("discord_id") || "");
+    history.replaceState(null, "", location.pathname + location.search);
+    loadMe(token);
+  } else if (err) {
+    var msg = (ERRORS[err] || "Sign-in failed.") +
+      (err === "not_authorized" && hash.get("discord_id") ? hash.get("discord_id") : "");
+    history.replaceState(null, "", location.pathname + location.search);
+    showSignedOut(msg);
+  } else {
+    var existing = readSession();
+    if (existing && existing.access_token) {
+      loadMe(existing.access_token);
+    } else {
+      showSignedOut("");
+    }
+  }
+
+  document.getElementById("signout").addEventListener("click", function () {
+    clearSession();
+    signedNote.textContent = "";
+    showSignedOut("You've been signed out of the mod panel on this device.");
+  });
+})();
+</script>
+</body>
+</html>
