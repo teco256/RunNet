@@ -6,6 +6,29 @@ import (
 	"testing"
 )
 
+func TestModpanelRootRedirectsToSlash(t *testing.T) {
+	router := NewRouter()
+	registerModpanel(router.Group("/mod"))
+	for path, want := range map[string]struct {
+		code int
+		loc  string
+	}{
+		"/mod":          {301, "/mod/"},
+		"/mod/":         {200, ""},
+		"/mod/mod.html": {200, ""},
+	} {
+		req := httptest.NewRequest("GET", path, nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != want.code {
+			t.Fatalf("GET %s = %d, want %d", path, rec.Code, want.code)
+		}
+		if want.loc != "" && rec.Header().Get("Location") != want.loc {
+			t.Fatalf("GET %s Location = %q, want %q", path, rec.Header().Get("Location"), want.loc)
+		}
+	}
+}
+
 func TestModpanelServe(t *testing.T) {
 	call := func(file string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", "/mod/"+file, nil)

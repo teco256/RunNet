@@ -40,6 +40,15 @@ func modpanelServe(c *Ctx, file string) {
 }
 
 func registerModpanel(r *Router) {
-	r.Get("/", func(c *Ctx) { modpanelServe(c, "index.html") })
+	r.Get("/", func(c *Ctx) {
+		// The panel pages use relative asset URLs (site.css, mod.html):
+		// served from bare /mod they would resolve against the server
+		// root and 404 into the catch-all. Canonicalise to /mod/.
+		if c.R.URL.Path == "/mod" {
+			c.Redirect("/mod/", 301)
+			return
+		}
+		modpanelServe(c, "index.html")
+	})
 	r.Get("/{file:path}", func(c *Ctx) { modpanelServe(c, c.Param("file")) })
 }
