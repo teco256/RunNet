@@ -72,34 +72,46 @@ func modDiscordDoneRedirect(c *Ctx, fragment string) {
 }
 
 // modDiscordParseAllowlist accepts {"discordIds": [...]} or a bare array.
+// Entries may be JSON strings ("123") or bare numbers (123): the file is
+// often hand-edited without quotes, and a number-vs-string type mismatch
+// previously made the whole allowlist read as empty. Numbers are taken
+// from the raw JSON text so no float precision is lost on 64-bit IDs.
 func modDiscordParseAllowlist(data []byte) []string {
 	if len(data) == 0 {
 		return nil
 	}
 	var raw struct {
-		DiscordIDs []string `json:"discordIds"`
-		IDs        []string `json:"ids"`
+		DiscordIDs []json.RawMessage `json:"discordIds"`
+		IDs        []json.RawMessage `json:"ids"`
 	}
 	if err := json.Unmarshal(data, &raw); err == nil {
 		ids := raw.DiscordIDs
 		if len(ids) == 0 {
 			ids = raw.IDs
 		}
-		return modDiscordCleanIDs(ids)
+		return modDiscordCleanRawIDs(ids)
 	}
-	var bare []string
+	var bare []json.RawMessage
 	if err := json.Unmarshal(data, &bare); err == nil {
-		return modDiscordCleanIDs(bare)
+		return modDiscordCleanRawIDs(bare)
 	}
 	return nil
 }
 
-func modDiscordCleanIDs(ids []string) []string {
+func modDiscordCleanRawIDs(raws []json.RawMessage) []string {
 	out := []string{}
-	for _, id := range ids {
-		id = strings.TrimSpace(id)
-		if id != "" {
-			out = append(out, id)
+	for _, r := range raws {
+		s := strings.TrimSpace(string(r))
+		if len(s) >= 2 && s[0] == '"' {
+			var str string
+			if err := json.Unmarshal(r, &str); err != nil {
+				continue
+			}
+			s = str
+		}
+		s = strings.TrimSpace(s)
+		if s != "" {
+			out = append(out, s)
 		}
 	}
 	return out

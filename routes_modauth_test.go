@@ -15,6 +15,15 @@ func TestModDiscordParseAllowlist(t *testing.T) {
 	if !reflect.DeepEqual(got, []string{"333", "444"}) {
 		t.Fatalf("bare array = %v, want [333 444]", got)
 	}
+	// Hand-edited files often omit the quotes around the ID.
+	got = modDiscordParseAllowlist([]byte(`{"discordIds": [1150501401198346330]}`))
+	if !reflect.DeepEqual(got, []string{"1150501401198346330"}) {
+		t.Fatalf("numeric object form = %v, want [1150501401198346330]", got)
+	}
+	got = modDiscordParseAllowlist([]byte(`[555, "666"]`))
+	if !reflect.DeepEqual(got, []string{"555", "666"}) {
+		t.Fatalf("mixed bare array = %v, want [555 666]", got)
+	}
 	if got := modDiscordParseAllowlist(nil); len(got) != 0 {
 		t.Fatalf("empty input = %v, want none", got)
 	}
