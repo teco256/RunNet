@@ -1,10 +1,9 @@
 [
-  {
-    "id": "Store_Consumables_StoreConsumables",
-    "sectionType": 4,
-    "sectionSubType": "Store_Consumables",
-    "source": "Store",
-    "sourceMetadata": "ConsumablesItems",
-    "displayMetadata": "{\"DisplayTitle\":\"Consumables\",\"numRows\":2}"
-  }
+	{
+		"Id": "store-consumables-all",
+		"SectionType": 4,
+		"Source": "UnifiedAlgorithmicList",
+		"SourceMetadata": "consumableitems",
+		"DisplayMetadata": "{\"DisplayTitle\":\"Consumables\",\"numRows\":2,\"itemCount\":20,\"minItemsToShowSection\":1,\"horizontalScrollEnabled\":true}"
+	}
 ]
