@@ -456,6 +456,11 @@ func econHGetRoomOfferPurchaseCounts(c *Ctx) {
 		}
 		counts = append(counts, Obj{"OriginId": offer["OriginId"], "PurchaseCount": n})
 	}
+	if build, hasBuild := econAuthedBuild(c); hasBuild && build >= 20260323 {
+		// The 2026 client decodes RecNetResultListObject<RoomOfferPurchaseCountDTO>.
+		c.OK(Obj{"Value": counts, "Success": true, "Error": nil, "error_id": nil})
+		return
+	}
 	c.OK(econShape("getEconRoomOfferRoomByRoomIdPurchaseCounts", counts))
 }
 
@@ -1863,6 +1868,18 @@ func econHPostCampusCardSubscription(c *Ctx) {
 }
 
 func econHGetCurrentSubscriptionSeason(c *Ctx) {
+	if build, hasBuild := econAuthedBuild(c); hasBuild && build >= 20260323 {
+		// The 2026 client decodes a season object, not the older empty list.
+		c.OK(Obj{
+			"SubscriptionSeasonId": "00000000-0000-0000-0000-000000000000",
+			"Name":                 "",
+			"ImageName":            "",
+			"StartAt":              "0001-01-01T00:00:00Z",
+			"NextSeasonStart":      nil,
+			"Milestones":           []any{},
+		})
+		return
+	}
 	c.OK(econShape("getApiSubscriptionseasonsV1SeasonsCurrent", make([]any, 0)))
 }
 

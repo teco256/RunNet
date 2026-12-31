@@ -381,11 +381,11 @@ func roomsHPostRoomsByRoomIdLeaderboardsByLeaderboardId(c *Ctx) {
 	}
 	room := roomsGetRoom(c.Param("roomId"))
 	if room == nil && roomsClientBuild(claims) >= rooms2NewBuilds {
-		c.JSON(404, rooms2BareObj("Room does not exist"))
+		c.JSON(404, rooms2BareObj("This room does not exist!"))
 		return
 	}
 	if room == nil {
-		roomsBare(c, "Room does not exist")
+		roomsBare(c, "This room does not exist!")
 		return
 	}
 	if !roomsCanManage(room, claims) {
@@ -413,11 +413,11 @@ func roomsHDeleteRoomsByRoomIdLeaderboardsByLeaderboardId(c *Ctx) {
 	}
 	room := roomsGetRoom(c.Param("roomId"))
 	if room == nil && roomsClientBuild(claims) >= rooms2NewBuilds {
-		c.JSON(404, rooms2BareObj("Room does not exist"))
+		c.JSON(404, rooms2BareObj("This room does not exist!"))
 		return
 	}
 	if room == nil {
-		roomsBare(c, "Room does not exist")
+		roomsBare(c, "This room does not exist!")
 		return
 	}
 	if !roomsCanManage(room, claims) {
@@ -426,7 +426,7 @@ func roomsHDeleteRoomsByRoomIdLeaderboardsByLeaderboardId(c *Ctx) {
 	}
 	key := fmt.Sprintf("%d_%d", roomsInt(room["RoomId"], 0), roomsInt(c.Param("leaderboardId"), -1))
 	if ReadRecord("room_leaderboards", key) == nil {
-		roomsBare(c, "No such leaderboard")
+		roomsBare(c, "This room has no such leaderboard!")
 		return
 	}
 	DeleteRecord("room_leaderboards", key)
@@ -1493,12 +1493,8 @@ func roomsHPostRoomsByRoomIdExperience(c *Ctx) {
 		return
 	}
 	room := roomsGetRoom(c.Param("roomId"))
-	if room == nil && roomsClientBuild(claims) >= rooms2NewBuilds {
-		c.JSON(404, rooms2BareObj("Room does not exist"))
-		return
-	}
 	if room == nil {
-		roomsBare(c, "Room does not exist")
+		roomsBare(c, "This room does not exist!")
 		return
 	}
 	if !roomsCanManage(room, claims) {

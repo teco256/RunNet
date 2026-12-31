@@ -984,8 +984,19 @@ func chatGetThreadParty(c *Ctx) {
 			}
 		}
 	}
+	listResponse := false
+	if build, ok := apiGameBuild(apiClaimVersion(apiBearerClaims(c))); ok && build >= "20260323" {
+		listResponse = true
+	}
 	if thread != nil {
-		c.OK(chatPartyThread(thread, playerID))
+		party := chatPartyThread(thread, playerID)
+		if listResponse {
+			c.OK([]any{party})
+		} else {
+			c.OK(party)
+		}
+	} else if listResponse {
+		c.OK([]any{})
 	} else {
 		c.OK(Obj{})
 	}

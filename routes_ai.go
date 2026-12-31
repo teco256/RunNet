@@ -24,8 +24,8 @@ const (
 
 	aiGameAIErrorID       = "AI.RoomDoesNotSupportGameAI"
 	aiGameAIError         = "Game AI is not available in this room."
-	aiRoomieNoCreditID    = "AI.NoCredit"
-	aiRoomieNoCreditError = "Roomie AI credits are not available for this account."
+	aiRoomieNoCreditID    = "AI.InsufficientRoomieAICreditNoSub"
+	aiRoomieNoCreditError = "AI conversation is disabled. Roomie companion mode is available."
 	aiSessionErrorMsg     = "Realtime AI sessions are not available."
 
 	aiCompanionBuild = 20260323
@@ -144,12 +144,36 @@ func ai_requestVersion(c *Ctx) []int {
 	return nil
 }
 
-func ai_isCompanionBuild(claims Obj, c *Ctx) bool {
-	parts := ai_claimVersion(claims)
-	if len(parts) == 0 {
-		parts = ai_requestVersion(c)
+func ai_claimBuild(claims Obj) string {
+	if len(claims) == 0 {
+		return ""
 	}
-	return len(parts) == 0 || parts[0] >= aiCompanionBuild
+	build, ok := apiGameBuild(apiClaimVersion(claims))
+	if !ok {
+		return ""
+	}
+	return build
+}
+
+func ai_requestBuild(c *Ctx) string {
+	for _, name := range aiVersionHeaders {
+		value := strings.TrimSpace(c.R.Header.Get(name))
+		if value == "" {
+			continue
+		}
+		if build, ok := apiGameBuild(value); ok {
+			return build
+		}
+	}
+	return ""
+}
+
+func ai_isCompanionBuild(claims Obj, c *Ctx) bool {
+	build := ai_claimBuild(claims)
+	if build == "" {
+		build = ai_requestBuild(c)
+	}
+	return build == "20260323"
 }
 
 func ai_touchAccess(accountID int, fields Obj) Obj {
@@ -281,13 +305,27 @@ func aiGetIndex(c *Ctx) {
 	c.OK(Obj{"service": "ai", "status": "ok"})
 }
 
+func ai_gameAIStatusGranted() Obj {
+	return Obj{"Success": true, "Error": nil, "error_id": nil}
+}
+
 func aiGetGameaiUserAccess(c *Ctx) {
-	accountID, _, ok := c.Auth()
+	accountID, claims, ok := c.Auth()
 	if !ok {
 		c.Unauthorized()
 		return
 	}
 	roomID := c.Query("roomId")
+	granted := ai_isCompanionBuild(claims, c)
+	if granted {
+		ai_touchAccess(accountID, Obj{
+			"GameAiAccess":     true,
+			"LastGameAiRoomId": ai_asIntOpt(roomID),
+			"GameAiErrorId":    nil,
+		})
+		c.OK(ai_gameAIStatusGranted())
+		return
+	}
 	ai_touchAccess(accountID, Obj{
 		"GameAiAccess":     false,
 		"LastGameAiRoomId": ai_asIntOpt(roomID),
@@ -297,9 +335,30 @@ func aiGetGameaiUserAccess(c *Ctx) {
 }
 
 func aiGetGameaiRoomSpendsummary(c *Ctx) {
-	accountID, _, ok := c.Auth()
+	accountID, claims, ok := c.Auth()
 	if !ok {
 		c.Unauthorized()
+		return
+	}
+	granted := ai_isCompanionBuild(claims, c)
+	if granted {
+		ai_touchAccess(accountID, Obj{
+			"GameAiSpendSummary":    true,
+			"LastGameAiSpendRoomId": ai_asIntOpt(c.Param("roomId")),
+			"GameAiErrorId":         nil,
+		})
+		c.OK(Obj{
+			"Success":  true,
+			"Error":    nil,
+			"error_id": nil,
+			"Value": Obj{
+				"GameAIStatus":       ai_gameAIStatusGranted(),
+				"PromoBalanceStatus": 2,
+				"AmountSpent":        0,
+				"AmountSpentSince":   nil,
+				"AvailableBalance":   1000,
+			},
+		})
 		return
 	}
 	ai_touchAccess(accountID, Obj{
@@ -399,8 +458,17 @@ func aiPostRoomieaiUserProcessconversation(c *Ctx) {
 		c.Unauthorized()
 		return
 	}
-	// Nothing observes conversations, so there is nothing to remember.
-	c.OK(Obj{"UserContext": "", "UserFacts": []any{}})
+	// RecFlare's temporary placeholder: one canned fact and profile.
+	c.OK(Obj{
+		"UserFacts": []any{Obj{
+			"Id":        UUID4(),
+			"Predicate": "likes",
+			"Object":    "recflare",
+			"Emotion":   "excited",
+			"CreatedAt": "2026-12-01T00:00:00Z",
+		}},
+		"UserContext": "Plays most days; prefers co-op.",
+	})
 }
 
 func aiPostRealtimeSessionLogs(c *Ctx) {

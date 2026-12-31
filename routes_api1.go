@@ -1358,24 +1358,105 @@ func apiHGetApiVersioncheckIslandedversions(c *Ctx) {
 	c.OK([]any{})
 }
 
-func apiHGetApiGameconfigsV1All(c *Ctx) {
-	build, ok := apiGameBuild(apiClaimVersion(apiBearerClaims(c)))
-	var name string
-	if !ok {
-		name = "gameconfig-2023.json"
-	} else if build == "20260323" {
-		name = "gameconfig-2026.json"
-	} else if build > "20230414" {
-		name = "gameconfig-2025.json"
-	} else {
-		name = "gameconfig-2023.json"
+func apiGameConfigEntry(key, value string) Obj {
+	return Obj{
+		"Key":               key,
+		"Value":             value,
+		"ActiveExperiments": nil,
+		"StartTime":         nil,
+		"EndTime":           nil,
 	}
+}
+
+func apiStaticGameConfigs(name string) []any {
 	catalog := apiStaticJson(name, []any{})
 	if arr, ok := catalog.([]any); ok {
-		c.OK(arr)
+		return arr
+	}
+	return []any{}
+}
+
+// apiGameConfigs2026Base mirrors RecFlare's gameConfigs2026: the 2025
+// catalog with the DormRoom exit pointed at the RecCenter, plus the two
+// LiveOps override entries the 2026 client reads.
+func apiGameConfigs2026Base() []any {
+	entries := apiStaticGameConfigs("gameconfig-2025.json")
+	out := make([]any, 0, len(entries)+2)
+	for _, raw := range entries {
+		e := AsObj(raw)
+		if e == nil {
+			continue
+		}
+		copy := CloneObj(e)
+		key := PyStr(e["Key"])
+		if key == "Door.Dormroom.Query" || key == "Door.Dormroom.Title" {
+			copy["Value"] = "^RecCenter"
+		}
+		out = append(out, copy)
+	}
+	out = append(out,
+		apiGameConfigEntry("LiveOps.DormExit.CustomDisplayName", "^RecCenter"),
+		apiGameConfigEntry("LiveOps.DormExit.CustomInteractionLabel", "^RecCenter"),
+	)
+	return out
+}
+
+// apiGameConfigsRoomie enables the three Roomie gates when the player
+// turned Roomie on (the Recflare.Roomie.Enabled player setting).
+func apiGameConfigsRoomie(entries []any, enabled bool) []any {
+	if !enabled {
+		return entries
+	}
+	for _, raw := range entries {
+		e := AsObj(raw)
+		if e == nil {
+			continue
+		}
+		switch PyStr(e["Key"]) {
+		case "RoomieAI.System.Enabled", "RoomieAI.SupportNoAIMode", "RoomieAI.SupportLowEnergyMode":
+			e["Value"] = "true"
+		}
+	}
+	return entries
+}
+
+func apiPlayerRoomieEnabled(accountID int) bool {
+	if accountID == 0 {
+		return false
+	}
+	record := ReadRecord("playersettings", accountID)
+	settings := AsObj(record["Settings"])
+	if settings == nil {
+		return false
+	}
+	value, present := settings["Recflare.Roomie.Enabled"]
+	return present && PyStr(value) == "true"
+}
+
+func apiHGetApiGameconfigsV1All(c *Ctx) {
+	claims := apiBearerClaims(c)
+	build, ok := apiGameBuild(apiClaimVersion(claims))
+	if !ok {
+		bootstrap := apiStaticGameConfigs("gameconfig-2023.json")
+		for _, raw := range apiGameConfigs2026Base() {
+			e := AsObj(raw)
+			if e != nil && strings.HasPrefix(PyStr(e["Key"]), "LiveOps.DormExit.") {
+				bootstrap = append(bootstrap, e)
+			}
+		}
+		c.OK(bootstrap)
 		return
 	}
-	c.OK([]any{})
+	if build == "20260323" {
+		entries := apiGameConfigs2026Base()
+		c.OK(apiGameConfigsRoomie(entries, apiPlayerRoomieEnabled(apiAccountId(claims))))
+		return
+	}
+	if build > "20230414" {
+		c.OK(apiStaticGameConfigs("gameconfig-2025.json"))
+		return
+	}
+	c.OK(apiStaticGameConfigs("gameconfig-2023.json"))
 }
 
 func apiHPostStatsigUserProperties(c *Ctx) {
