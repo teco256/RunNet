@@ -130,9 +130,10 @@ func cdnParseRange(specification string, total int) (int, int, bool) {
 
 func cdnAssetHeaders(payload []byte) map[string]string {
 	return map[string]string{
-		"ETag":          cdnEtag(payload),
-		"Accept-Ranges": "bytes",
-		"Cache-Control": cdnCacheControl,
+		"ETag":           cdnEtag(payload),
+		"Accept-Ranges":  "bytes",
+		"Cache-Control":  cdnCacheControl,
+		"Content-Length": strconv.Itoa(len(payload)),
 	}
 }
 
@@ -249,6 +250,7 @@ func cdnServeAsset(c *Ctx, key string, storedType bool) {
 
 	ifNoneMatch := c.R.Header.Get("If-None-Match")
 	if ifNoneMatch != "" && cdnEtagMatches(ifNoneMatch, headers["ETag"]) {
+		delete(headers, "Content-Length")
 		cdnApplyHeaders(c, headers)
 		c.Empty(304)
 		return
@@ -275,6 +277,7 @@ func cdnServeAsset(c *Ctx, key string, storedType bool) {
 			return
 		}
 		headers["Content-Range"] = fmt.Sprintf("bytes %d-%d/%d", start, end, len(payload))
+		headers["Content-Length"] = strconv.Itoa(end - start + 1)
 		cdnApplyHeaders(c, headers)
 		c.Data(206, payload[start:end+1], mediaType)
 		return
@@ -355,6 +358,7 @@ func cdnGetConfigByName(c *Ctx) {
 	headers := cdnAssetHeaders(payload)
 	ifNoneMatch := c.R.Header.Get("If-None-Match")
 	if ifNoneMatch != "" && cdnEtagMatches(ifNoneMatch, headers["ETag"]) {
+		delete(headers, "Content-Length")
 		cdnApplyHeaders(c, headers)
 		c.Empty(304)
 		return
