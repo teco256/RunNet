@@ -144,6 +144,8 @@ func registerEcon2(r *Router) {
 	r.Get("/api/roomkeys/v1/room", econHGetRoomKeysForRoom)
 	r.Post("/api/roomkeys/v1/create", econHPostRoomKeyCreate)
 	r.Put("/api/roomkeys/v1/updateAll", econHPutRoomKeyUpdate)
+	r.Get("/api/roomkeys/v1/purchased/{roomKeyId}", econHGetRoomKeyPurchased)
+	r.Delete("/api/roomkeys/v1/delete/{roomKeyId}", econHDeleteRoomKey)
 	r.Get("/api/storefronts/v1/buyRoomKey", econHGetBuyRoomKey)
 	r.Post("/api/storefronts/v1/PurchaseRoomKeyWithCurrency", econHPostPurchaseRoomKeyWithCurrency)
 	r.Post("/api/roomkeys/v1/awardbulk", econHPostRoomKeysAwardBulk)
@@ -1130,7 +1132,7 @@ func econBuyInvention(accountID int, inventionID string, requestedPrice any) (Ob
 		econSetTokenBalance(accountID, balance-price, 2, -2)
 		if creator > 0 {
 			econSetTokenBalance(creator, econTokenBalance(creator, 2, -2)+price, 2, -2)
-			Notify("StorefrontBalanceUpdate", []int{creator}, Obj{"Balance": econTokenBalance(creator, 2, -2), "BalanceType": -2, "Delta": price})
+			Notify("StorefrontBalanceUpdate", []int{creator}, Obj{"Balance": econTokenBalance(creator, 2, -2), "CurrencyType": 2, "Platform": -2})
 		}
 	}
 	econGrantInvention(accountID, inventionID)
@@ -1139,7 +1141,10 @@ func econBuyInvention(accountID int, inventionID string, requestedPrice any) (Ob
 	WriteRecord("inventions", econAsInt(inventionID, 0), listing)
 	resultingBalance := econTokenBalance(accountID, 2, -2)
 	if price > 0 {
-		Notify("StorefrontBalancePurchase", []int{accountID}, Obj{"Balance": resultingBalance, "BalanceType": -2, "Delta": -price})
+		Notify("StorefrontBalancePurchase", []int{accountID}, Obj{
+			"BalanceAddType": 1400, "Delta": -price, "Balance": resultingBalance,
+			"Platform": -2, "CurrencyType": 2,
+		})
 	}
 	return Obj{"balance": resultingBalance, "invention": listing}, nil, 0
 }
@@ -1573,6 +1578,65 @@ func econHPutRoomKeyUpdate(c *Ctx) {
 	c.OK(econShape("putApiRoomkeysV1UpdateAll", Obj{"Status": 0, "RoomKey": econKeyView(record, false)}))
 }
 
+func econHGetRoomKeyPurchased(c *Ctx) {
+	keyID := econAsInt(c.Param("roomKeyId"), 0)
+	key := econFind("econ_room_keys", keyID)
+	if !Truthy(key) {
+		c.OK(false)
+		return
+	}
+	ownerID, _ := econRoomOwner(key["RoomId"])
+	owners := map[int]bool{ownerID: true}
+	if roomOwner := econFind("econ_room_owners", key["RoomId"]); Truthy(roomOwner) {
+		for _, co := range econAsList(roomOwner["CoOwnerAccountIds"]) {
+			owners[econAsInt(co)] = true
+		}
+	}
+	for _, holding := range econRecords("econ_room_key_holdings") {
+		if econAsInt(holding["RoomKeyId"]) != keyID {
+			continue
+		}
+		if !owners[econAsInt(holding["AccountId"])] {
+			c.OK(true)
+			return
+		}
+	}
+	c.OK(false)
+}
+
+func econHDeleteRoomKey(c *Ctx) {
+	accountID, claims, ok := econRequiredAuth(c)
+	if !ok {
+		c.Unauthorized()
+		return
+	}
+	keyID := econAsInt(c.Param("roomKeyId"), 0)
+	key := econFind("econ_room_keys", keyID)
+	if !Truthy(key) {
+		c.OK(2)
+		return
+	}
+	roomID := key["RoomId"]
+	if econRoomOwnerRecord(roomID) == nil {
+		c.OK(20)
+		return
+	}
+	if !econCanManageRoom(roomID, accountID, claims) {
+		c.OK(15)
+		return
+	}
+	econDrop("econ_room_keys", keyID)
+	for _, holding := range econRecords("econ_room_key_holdings") {
+		if econAsInt(holding["RoomKeyId"]) == keyID {
+			econDrop("econ_room_key_holdings", holding["AccountId"], keyID)
+		}
+	}
+	Notify("LocalRoomKeyDeleted", []int{accountID}, Obj{
+		"RoomKeyId": keyID, "ReplicationId": key["ReplicationId"], "Type": econAsInt(key["Type"], 0),
+	})
+	c.OK(0)
+}
+
 func econHGetBuyRoomKey(c *Ctx) {
 	accountID, claims, ok := econRequiredAuth(c)
 	if !ok {
@@ -1604,7 +1668,10 @@ func econHGetBuyRoomKey(c *Ctx) {
 			if price != 0 && !privileged {
 				balance = econSetTokenBalance(accountID, balance-price, 2, -2)
 				if roomOwner != 0 {
-					econSetTokenBalance(roomOwner, econTokenBalance(roomOwner, 2, -2)+price, 2, -2)
+					ownerBalance := econSetTokenBalance(roomOwner, econTokenBalance(roomOwner, 2, -2)+price, 2, -2)
+					Notify("StorefrontBalanceUpdate", []int{roomOwner}, Obj{
+						"Balance": ownerBalance, "CurrencyType": 2, "Platform": -2,
+					})
 				}
 			}
 			econSave("econ_room_key_holdings", accountID, keyID, Obj{
@@ -1612,7 +1679,10 @@ func econHGetBuyRoomKey(c *Ctx) {
 				"RoomKeyId":   keyID,
 				"PurchasedAt": econNow(),
 			})
-			Notify("StorefrontBalancePurchase", []int{accountID}, Obj{"Balance": balance})
+			Notify("StorefrontBalancePurchase", []int{accountID}, Obj{
+				"BalanceAddType": 1400, "Delta": -price, "Balance": balance,
+				"Platform": -2, "CurrencyType": 2,
+			})
 			status, code, data = 0, 0, econKeyView(key, true)
 		}
 	}

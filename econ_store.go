@@ -948,7 +948,8 @@ func econHPostStorefrontBuyItem(c *Ctx) {
 	}
 	if price != 0 {
 		Notify("StorefrontBalancePurchase", []int{accountID}, Obj{
-			"Balance": newBalance, "Delta": -price, "BalanceType": econAllPlatforms,
+			"BalanceAddType": 1400, "Delta": -price, "Balance": newBalance,
+			"Platform": econAllPlatforms, "CurrencyType": currencyType,
 		})
 	}
 	data := econGiftFrameToBalanceData(granted, fromPlayerID, message, giftContext)
@@ -1227,7 +1228,7 @@ func econHPostItemsBulkpurchase(c *Ctx) {
 				creatorBalance := econTokenBalance(creatorID, currencyType, econAllPlatforms)
 				creatorBalance = econSetTokenBalance(creatorID, creatorBalance+price, currencyType, econAllPlatforms)
 				Notify("StorefrontBalanceUpdate", []int{creatorID}, Obj{
-					"Balance": creatorBalance, "BalanceType": econAllPlatforms,
+					"Balance": creatorBalance, "CurrencyType": currencyType, "Platform": econAllPlatforms,
 				})
 			}
 			if skipGiftBox {
@@ -1295,7 +1296,8 @@ func econHPostItemsBulkpurchase(c *Ctx) {
 	}
 	if total > 0 {
 		Notify("StorefrontBalancePurchase", []int{accountID}, Obj{
-			"Balance": newBalance, "Delta": -total, "BalanceType": econAllPlatforms,
+			"BalanceAddType": 1400, "Delta": -total, "Balance": newBalance,
+			"Platform": econAllPlatforms, "CurrencyType": currencyType,
 		})
 	}
 	c.OK(Obj{

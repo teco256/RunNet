@@ -9,3 +9,6 @@
 *.tmp
 __pycache__/
 *.pyc
+
+# Local reference clone used for comparison
+/recflare-ref/

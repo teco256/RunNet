@@ -56,6 +56,8 @@ func registerEcon(r *Router) {
 	r.Post("/api/consumables/v1/consume", econHPostApiConsumablesConsume)
 	r.Post("/api/consumables/v1/updateActive", econHPostApiConsumablesUpdateActive)
 	r.Get("/api/roomconsumables/v1/roomConsumable/room/{roomId}", econHGetRoomConsumablesByRoom)
+	r.Get("/api/roomconsumables/v1/roomConsumable/{id}/isOwned", econHGetRoomConsumableIsOwned)
+	r.Delete("/api/roomconsumables/v1/roomConsumable/{id}", econHDeleteRoomConsumable)
 	r.Get("/api/roomconsumables/v1/roomConsumable/room/{roomId}/me", econHGetRoomConsumablesMe)
 	r.Post("/api/roomconsumables/v1/roomConsumable/awardBulk", econHPostRoomConsumablesAwardBulk)
 	r.Put("/api/roomconsumables/v1/roomConsumable", econHPutRoomConsumable)
@@ -677,6 +679,14 @@ func econRoomOwner(roomID any) (int, bool) {
 	return econAsInt(record["CreatorAccountId"]), true
 }
 
+func econRoomOwnerRecord(roomID any) Obj {
+	record := econFind("econ_room_owners", roomID)
+	if !Truthy(record) {
+		return nil
+	}
+	return record
+}
+
 func econClaimRoom(roomID any, accountID int) {
 	if _, ok := econRoomOwner(roomID); !ok {
 		econSave("econ_room_owners", roomID, Obj{
@@ -883,7 +893,7 @@ func econGrantLevelGifts(accountID int, grant Obj) {
 			"BalanceType":               -2,
 		})
 		econAnnounceGift(box)
-		Notify("StorefrontBalanceUpdate", []int{accountID}, Obj{"Balance": balance, "BalanceType": -2})
+		Notify("StorefrontBalanceUpdate", []int{accountID}, Obj{"Balance": balance, "CurrencyType": 2, "Platform": -2})
 	}
 }
 
@@ -2153,6 +2163,58 @@ func econHGetRoomConsumablesMe(c *Ctx) {
 	c.OK(econShape("getApiRoomconsumablesV1RoomConsumableRoomByRoomIdMe", held))
 }
 
+func econHGetRoomConsumableIsOwned(c *Ctx) {
+	consumable := econFind("econ_room_consumables", c.Param("id"))
+	if !Truthy(consumable) {
+		c.OK(false)
+		return
+	}
+	ownerID, _ := econRoomOwner(consumable["RoomId"])
+	for _, holding := range econRecords("econ_room_consumable_holdings") {
+		if econText(holding["RoomConsumableId"]) != econText(consumable["RoomConsumableId"]) {
+			continue
+		}
+		if econAsInt(holding["AccountId"]) == ownerID {
+			continue
+		}
+		if econAsInt(holding["Count"]) > 0 {
+			c.OK(true)
+			return
+		}
+	}
+	c.OK(false)
+}
+
+func econHDeleteRoomConsumable(c *Ctx) {
+	accountID, claims, ok := econRequiredAuth(c)
+	if !ok {
+		c.Unauthorized()
+		return
+	}
+	idParam := c.Param("id")
+	existing := econFind("econ_room_consumables", idParam)
+	if !Truthy(existing) {
+		c.OK(Obj{"Status": 4, "Consumable": nil})
+		return
+	}
+	roomID := existing["RoomId"]
+	if econRoomOwnerRecord(roomID) == nil {
+		c.OK(Obj{"Status": 36, "Consumable": nil})
+		return
+	}
+	if !econCanManageRoom(roomID, accountID, claims) {
+		c.OK(Obj{"Status": 7, "Consumable": nil})
+		return
+	}
+	econDrop("econ_room_consumables", idParam)
+	for _, holding := range econRecords("econ_room_consumable_holdings") {
+		if econText(holding["RoomConsumableId"]) == idParam {
+			econDrop("econ_room_consumable_holdings", holding["AccountId"], idParam)
+		}
+	}
+	c.OK(Obj{"Status": 0, "Consumable": econConsumableListing(existing)})
+}
+
 func econHPostRoomConsumablesAwardBulk(c *Ctx) {
 	accountID, _, ok := econRequiredAuth(c)
 	if !ok {
@@ -2685,7 +2747,53 @@ func econHPostAwardRoomCurrencyBulk(c *Ctx) {
 }
 
 func econHGetAllRoomCurrencyBalances(c *Ctx) {
-	c.OK(econShape("getApiRoomcurrenciesV1GetAllBalances", []any{}))
+	accountID, _, ok := econRequiredAuth(c)
+	if !ok {
+		c.Unauthorized()
+		return
+	}
+	rawRoomID := strings.TrimSpace(c.Query("roomId"))
+	if rawRoomID == "" || !econIsDigitString(rawRoomID) {
+		c.Empty(400)
+		return
+	}
+	roomID := econAsInt(rawRoomID)
+	if roomID <= 0 {
+		c.Empty(400)
+		return
+	}
+	currencies := []Obj{}
+	for _, record := range econRecords("econ_room_currencies") {
+		if econAsInt(record["RoomId"]) == roomID {
+			currencies = append(currencies, record)
+		}
+	}
+	sort.SliceStable(currencies, func(i, j int) bool {
+		ci, cj := econText(currencies[i]["CreatedAt"]), econText(currencies[j]["CreatedAt"])
+		if ci != cj {
+			return ci < cj
+		}
+		return econText(currencies[i]["CurrencyId"]) < econText(currencies[j]["CurrencyId"])
+	})
+	balances := []any{}
+	modifiedAt := econNow()
+	for _, currency := range currencies {
+		currencyID := econText(currency["CurrencyId"])
+		if currencyID == "" {
+			continue
+		}
+		record := econFind("econ_room_balances", accountID, currencyID)
+		if record == nil {
+			continue
+		}
+		balances = append(balances, Obj{
+			"AccountId":  accountID,
+			"CurrencyId": currencyID,
+			"Balance":    econAsInt(record["Balance"]),
+			"ModifiedAt": modifiedAt,
+		})
+	}
+	c.OK(econShape("getApiRoomcurrenciesV1GetAllBalances", balances))
 }
 
 func econHGetRoomCurrencyBalance(c *Ctx) {
