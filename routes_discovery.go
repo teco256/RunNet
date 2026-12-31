@@ -23,7 +23,6 @@ var discSectionTitles = map[string]string{
 	"Rooms_FriendsPlaying":  "Friends are Playing",
 	"Rooms_TopEarning":      "Top Earning",
 	"Rooms_MySubscriptions": "My Subscriptions",
-	"Rooms_InkShowcase":     "Ink Showcase",
 	"Rooms_Featured":        "Featured",
 }
 

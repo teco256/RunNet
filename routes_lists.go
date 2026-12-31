@@ -40,9 +40,7 @@ var listsReadKeys = []string{
 }
 
 var listsCuratedRows = map[string]bool{
-	"supporterpicks": true,
-	"staffpicks":     true,
-	"inkshowcase":    true,
+	"staffpicks": true,
 }
 
 var listsCategoryRowTags = map[string]string{

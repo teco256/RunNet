@@ -48,14 +48,6 @@
     "displayMetadata": "{\"DisplayTitle\":\"Originals\",\"supportsDedupe\":\"false\",\"numRows\":\"1\",\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":\"false\"}"
   },
   {
-    "id": "Rooms_WeLove",
-    "sectionType": 0,
-    "sectionSubType": "Rooms_WeLove",
-    "source": "CarouselEndpoint",
-    "sourceMetadata": "inkshowcase",
-    "displayMetadata": "{\"DisplayTitle\":\"Ink Showcase\",\"supportsDedupe\":\"false\",\"numRows\":\"1\",\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":\"false\"}"
-  },
-  {
     "id": "Rooms_ContinuePlaying_PlayHighlight",
     "sectionType": 0,
     "sectionSubType": "Rooms_ContinuePlaying",
