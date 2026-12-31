@@ -725,7 +725,11 @@ func apiHPostApiCustomAvatarItemsV1Bulk(c *Ctx) {
 		if AsInt(record["Accessibility"], 0) == 0 && AsInt(record["CreatorAccountId"], 0) != authID && !staff {
 			continue
 		}
-		result = append(result, apiCustomItemProjection(record, quest))
+		item := apiCustomItemProjection(record, quest)
+		if quest {
+			cdnFillQuestHashes(item)
+		}
+		result = append(result, item)
 	}
 	c.OK(result)
 }

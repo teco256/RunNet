@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -226,6 +229,52 @@ func cdnFetchR2Asset(key string) ([]byte, bool) {
 		fmt.Fprintf(os.Stderr, "Could not cache CDN asset %s\n", key)
 	}
 	return payload, true
+}
+
+var cdnQuestHashCache sync.Map
+
+// cdnQuestAssetHash returns base64(SHA-256) of the Quest bundle bytes the CDN
+// serves for key ("avatar/quest/<name>.assetbundle"). Empty when the blob is
+// not cached and cannot be fetched.
+func cdnQuestAssetHash(key string, fetch bool) string {
+	if v, ok := cdnQuestHashCache.Load(key); ok {
+		return v.(string)
+	}
+	payload, _, ok := ReadBlob(cdnBlobCategory, key)
+	if !ok || len(payload) == 0 {
+		if !fetch {
+			return ""
+		}
+		fetched, fok := cdnFetchR2Asset(key)
+		if !fok {
+			return ""
+		}
+		payload = fetched
+	}
+	sum := sha256.Sum256(payload)
+	hash := base64.StdEncoding.EncodeToString(sum[:])
+	cdnQuestHashCache.Store(key, hash)
+	return hash
+}
+
+// cdnFillQuestHashes replaces the blank Quest asset hashes on a custom avatar
+// item with the base64(SHA-256) of the bundle this server actually serves.
+func cdnFillQuestHashes(item Obj) {
+	for _, sv := range AsArr(item["CurrentSaves"]) {
+		save := AsObj(sv)
+		if save == nil {
+			continue
+		}
+		for _, pair := range [][2]string{{"UnityAsset", "UnityAssetHash"}, {"UnityAsset2", "UnityAsset2Hash"}} {
+			asset, _ := save[pair[0]].(string)
+			if !strings.HasPrefix(asset, "quest/") {
+				continue
+			}
+			if h := cdnQuestAssetHash("avatar/"+asset, true); h != "" {
+				save[pair[1]] = h
+			}
+		}
+	}
 }
 
 func cdnServeAsset(c *Ctx, key string, storedType bool) {
