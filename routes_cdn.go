@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const cdnCacheControl = "public, max-age=31536000, immutable"
+const cdnCacheControl = "public, max-age=2592000"
 const cdnBlobCategory = "cdn"
 const cdnUnityCategory = "cdn_unity_asset"
 const cdnMaxAssetBytes = 64 * 1024 * 1024
@@ -40,7 +40,7 @@ func cdnFallbackTips() []any {
 }
 
 func cdnEtag(payload []byte) string {
-	return "\"" + Sha256Hex(payload) + "\""
+	return "\"" + Md5Hex(payload) + "\""
 }
 
 // cdnStripWeakPrefix mirrors python s[7:] for s.startswith("W/") (the python
@@ -130,10 +130,13 @@ func cdnParseRange(specification string, total int) (int, int, bool) {
 
 func cdnAssetHeaders(payload []byte) map[string]string {
 	return map[string]string{
-		"ETag":           cdnEtag(payload),
-		"Accept-Ranges":  "bytes",
-		"Cache-Control":  cdnCacheControl,
-		"Content-Length": strconv.Itoa(len(payload)),
+		"ETag":                    cdnEtag(payload),
+		"Accept-Ranges":           "bytes",
+		"Cache-Control":           cdnCacheControl,
+		"Content-Length":          strconv.Itoa(len(payload)),
+		"X-Content-Type-Options":  "nosniff",
+		"Content-Security-Policy": "default-src 'none'; sandbox",
+		"Vary":                    "accept-encoding",
 	}
 }
 
@@ -442,15 +445,25 @@ func cdnGetUnityAsset(c *Ctx) {
 func registerCDN(r *Router) {
 	r.Get("/", cdnGetIndex)
 	r.Get("/config/LoadingScreenTipData", cdnGetLoadingScreenTipData)
+	r.Head("/config/LoadingScreenTipData", cdnGetLoadingScreenTipData)
 	r.Get("/config/{name}", cdnGetConfigByName)
+	r.Head("/config/{name}", cdnGetConfigByName)
 	r.Get("/sigs/{sigName}", cdnGetSigs)
+	r.Head("/sigs/{sigName}", cdnGetSigs)
 	r.Get("/room/{dataBlob:path}", cdnGetRoom)
+	r.Head("/room/{dataBlob:path}", cdnGetRoom)
 	r.Get("/invention/{dataBlob:path}", cdnGetInvention)
+	r.Head("/invention/{dataBlob:path}", cdnGetInvention)
 	r.Get("/data/{id:path}", cdnGetData)
+	r.Head("/data/{id:path}", cdnGetData)
 	r.Get("/avatar/{asset:path}", cdnGetAvatar)
+	r.Head("/avatar/{asset:path}", cdnGetAvatar)
 	r.Get("/avatarunityasset/{filename:path}", cdnGetAvatarUnityAsset)
+	r.Head("/avatarunityasset/{filename:path}", cdnGetAvatarUnityAsset)
 	r.Get("/video/{name:path}", cdnGetVideo)
+	r.Head("/video/{name:path}", cdnGetVideo)
 	r.Get("/roomunityasset/{filename:path}", cdnGetRoomUnityAsset)
+	r.Head("/roomunityasset/{filename:path}", cdnGetRoomUnityAsset)
 	r.Head("/unityasset/{filename:path}", cdnHeadUnityAsset)
 	r.Get("/unityasset/{filename:path}", cdnGetUnityAsset)
 }
