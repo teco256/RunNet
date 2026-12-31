@@ -752,6 +752,12 @@ func apiHGetApiCustomAvatarItemsV2FromCreatorByAccountId(c *Ctx) {
 	c.OK(Obj{"Results": values, "TotalResults": len(values)})
 }
 
+func apiHGetApiCustomAvatarItemsV1ByIdItemset(c *Ctx) {
+	// The client reads the set containing this item. No sets are stored on this server,
+	// so an item in no set answers an empty set, which hides the set panel.
+	c.OK(Obj{"Name": "", "CreatorAccountId": 0, "CustomAvatarItems": []any{}})
+}
+
 func apiHPutApiCustomAvatarItemsV1ById(c *Ctx) {
 	authID, authClaims, ok := c.Auth()
 	if !ok {
@@ -2906,6 +2912,7 @@ func registerAPI2(r *Router) {
 	r.Get("/api/customAvatarItems/v1/hot", apiHGetApiCustomAvatarItemsV1Hot)
 	r.Post("/api/customAvatarItems/v1/bulk", apiHPostApiCustomAvatarItemsV1Bulk)
 	r.Get("/api/customAvatarItems/v2/fromCreator/{accountId:int}", apiHGetApiCustomAvatarItemsV2FromCreatorByAccountId)
+	r.Get("/api/customAvatarItems/v1/{id}/itemset", apiHGetApiCustomAvatarItemsV1ByIdItemset)
 	r.Put("/api/customAvatarItems/v1/{id}", apiHPutApiCustomAvatarItemsV1ById)
 	r.Delete("/api/customAvatarItems/v1/{id}", apiHDeleteApiCustomAvatarItemsV1ById)
 	// images

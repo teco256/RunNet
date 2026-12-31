@@ -822,6 +822,30 @@ func lists_hotRooms(tag string, limit int) []Obj {
 	return lists_limitRooms(rooms, limit)
 }
 
+func lists_trendingRooms(limit int) []Obj {
+	rooms := []Obj{}
+	players := lists_playersByRoom()
+	for _, room := range lists_roomRecords() {
+		if lists_roomListable(room) && players[lists_intField(room, "RoomId")] > 0 {
+			rooms = append(rooms, room)
+		}
+	}
+	sort.SliceStable(rooms, func(i, j int) bool {
+		ri := lists_intField(rooms[i], "RoomId")
+		rj := lists_intField(rooms[j], "RoomId")
+		if players[ri] != players[rj] {
+			return players[ri] > players[rj]
+		}
+		hi := lists_hotScore(rooms[i])
+		hj := lists_hotScore(rooms[j])
+		if hi != hj {
+			return hi > hj
+		}
+		return ri < rj
+	})
+	return lists_limitRooms(rooms, limit)
+}
+
 func lists_recentlyUpdatedRooms(limit int) []Obj {
 	rooms := []Obj{}
 	for _, room := range lists_roomRecords() {
@@ -942,6 +966,9 @@ func lists_rowIDs(key string, entityType int, c *Ctx) []string {
 
 	if key == "hotlist" {
 		return lists_roomIDs(lists_hotRooms("community", listsListSize))
+	}
+	if key == "activenow" {
+		return lists_roomIDs(lists_trendingRooms(listsListSize))
 	}
 	if key == "recentlyupdated" {
 		return lists_roomIDs(lists_recentlyUpdatedRooms(listsListSize))

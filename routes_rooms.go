@@ -369,6 +369,14 @@ func roomsClientBuildValue(claims Obj) (int, bool) {
 	} else {
 		version = claims["rn.ver"]
 	}
+	// gameBuild semantics: a point release like 20260323.14 compares as 20260323.
+	if s, ok := version.(string); ok {
+		s = strings.TrimSpace(s)
+		if idx := strings.Index(s, "."); idx >= 0 {
+			s = s[:idx]
+		}
+		return roomsParsePyIntStr(s)
+	}
 	return roomsPyIntValue(version)
 }
 
