@@ -1492,6 +1492,12 @@ func apiHGetApiKeepsakesRoomsByRoomId(c *Ctx) {
 	c.Empty(204)
 }
 
+// The reference API has no keepsake event route, so an unknown event is a 404.
+// Returning the catch-all 200 {} makes the client fail while parsing the event.
+func apiHGetApiKeepsakesEventsByEventId(c *Ctx) {
+	c.Empty(404)
+}
+
 func apiHGetApiCommunityboardV2Current(c *Ctx) {
 	board := apiStaticJson("communityboard-v2-current.json", Obj{})
 	if o, ok := board.(Obj); ok {
@@ -2791,6 +2797,7 @@ func registerAPI1(r *Router) {
 	r.Get("/api/keepsakes/globalconfig", apiHGetApiKeepsakesGlobalconfig)
 	r.Get("/api/keepsakes/categories", apiHGetApiKeepsakesCategories)
 	r.Get("/api/keepsakes/rooms/{roomId}", apiHGetApiKeepsakesRoomsByRoomId)
+	r.Get("/api/keepsakes/events/{eventId}", apiHGetApiKeepsakesEventsByEventId)
 	r.Get("/api/communityboard/v2/current", apiHGetApiCommunityboardV2Current)
 	r.Get("/api/CircuitChipLists/{list}", apiHGetApiCircuitChipListsByList)
 	r.Get("/api/announcement/v1/get", apiHGetApiAnnouncementV1Get)

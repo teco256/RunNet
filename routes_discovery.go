@@ -417,6 +417,7 @@ func discGetIndex(c *Ctx) {
 }
 
 func discGetSectionsBulk(c *Ctx) {
+	c.Header("Cache-Control", "no-cache")
 	requested := map[string]bool{}
 	for _, value := range c.QueryAll("id") {
 		for _, part := range strings.Split(value, ",") {
@@ -503,6 +504,7 @@ func discGetSectionsPagesourceByType(c *Ctx) {
 	}
 
 	tag := discEtag(payload)
+	c.Header("Cache-Control", "no-cache")
 	c.Header("ETag", tag)
 	if ifNoneMatch := c.R.Header.Get("if-none-match"); ifNoneMatch != "" && discEtagMatches(ifNoneMatch, tag) {
 		c.Empty(304)
