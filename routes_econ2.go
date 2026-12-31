@@ -1843,6 +1843,7 @@ func econHGetCampusCardSignUpBonus(c *Ctx) {
 func econHPostCampusCardSubscription(c *Ctx) {
 	accountID, claims, authOK := c.Auth()
 	if authOK && IsPlus(claims) {
+		now := econNow()
 		subscription := Obj{
 			"SubscriptionId":     1,
 			"RecNetPlayerId":     accountID,
@@ -1853,7 +1854,8 @@ func econHPostCampusCardSubscription(c *Ctx) {
 			"Period":             1,
 			"ExpirationDate":     econLater(365 * 24 * 3600),
 			"IsAutoRenewing":     true,
-			"CreatedAt":          econNow(),
+			"CreatedAt":          now,
+			"ModifiedAt":         now,
 		}
 		c.OK(econShape("postApiCampusCardV1UpdateAndGetSubscription", Obj{
 			"Subscription":                      subscription,
@@ -1861,10 +1863,13 @@ func econHPostCampusCardSubscription(c *Ctx) {
 		}))
 		return
 	}
-	c.OK(econShape("postApiCampusCardV1UpdateAndGetSubscription", Obj{
+	// No Plus: send the literal null envelope. Passing nil through econShape
+	// fills the schema template, which has empty date strings the client's
+	// Utf8Json formatter rejects ("invalid datetime format").
+	c.OK(Obj{
 		"Subscription":                      nil,
 		"PlatformAccountSubscribedPlayerId": nil,
-	}))
+	})
 }
 
 func econHGetCurrentSubscriptionSeason(c *Ctx) {
