@@ -975,7 +975,6 @@ func econProjectOwnedCustomItem(record Obj, quest ...bool) Obj {
 		projected = append(projected, ns)
 	}
 	result["CurrentSaves"] = projected
-	cdnFillQuestHashes(result)
 	return result
 }
 
