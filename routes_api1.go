@@ -1359,28 +1359,13 @@ func apiHGetApiVersioncheckIslandedversions(c *Ctx) {
 }
 
 func apiHGetApiGameconfigsV1All(c *Ctx) {
-	build := apiVersionTuple(apiClaimVersion(apiBearerClaims(c)))
-	cmpTuple := func(a, b []int) int {
-		for i := 0; i < len(a) && i < len(b); i++ {
-			if a[i] != b[i] {
-				if a[i] < b[i] {
-					return -1
-				}
-				return 1
-			}
-		}
-		if len(a) < len(b) {
-			return -1
-		}
-		if len(a) > len(b) {
-			return 1
-		}
-		return 0
-	}
+	build, ok := apiGameBuild(apiClaimVersion(apiBearerClaims(c)))
 	var name string
-	if cmpTuple(build, []int{20260323, 14}) >= 0 {
+	if !ok {
+		name = "gameconfig-2023.json"
+	} else if build == "20260323" {
 		name = "gameconfig-2026.json"
-	} else if cmpTuple(build, []int{20230414}) > 0 {
+	} else if build > "20230414" {
 		name = "gameconfig-2025.json"
 	} else {
 		name = "gameconfig-2023.json"
@@ -2663,9 +2648,15 @@ func apiHGetApiQuickPlayV1Getandclear(c *Ctx) {
 
 func apiHGetApiRoomsV1Filters(c *Ctx) {
 	c.OK(apiStaticJson("rooms-v1-filters.json", Obj{
-		"PinnedFilters":   []any{"Hot", "New", "Featured"},
-		"PopularFilters":  []any{"Maker", "Games", "Dorm room", "Challenge"},
-		"TrendingFilters": []any{"RecRoyale", "Paintball", "Soccer"},
+		"PinnedFilters": []any{
+			"recroomoriginal", "community", "featured", "quest", "pvp",
+			"hangout", "game", "art", "store", "tutorial", "fandom",
+			"performance", "action", "horror",
+		},
+		"PopularFilters": []any{"pvp", "quest", "game", "hangout", "art"},
+		"TrendingFilters": []any{
+			"roleplay", "nomp", "rp", "casual", "fun", "action", "military", "sports",
+		},
 	}))
 }
 

@@ -959,9 +959,18 @@ func lists_rowIDs(key string, entityType int, c *Ctx) []string {
 		if coachList != nil {
 			return lists_stringList(coachList["ItemIds"])
 		}
+		if key == "staffpicks" {
+			return lists_roomIDs(lists_hotRooms("", listsListSize))
+		}
 		return []string{}
 	}
 
+	if key == "foryou" || key == "newforyou" {
+		return lists_roomIDs(lists_hotRooms("", listsListSize))
+	}
+	if key == "rising" {
+		return lists_roomIDs(lists_trendingRooms(listsListSize))
+	}
 	if key == "hotlist" {
 		return lists_roomIDs(lists_hotRooms("community", listsListSize))
 	}

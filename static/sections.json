@@ -8,6 +8,54 @@
 		"displayMetadata": "{\"DisplayTitle\":\"New\",\"supportsDedupe\":\"true\",\"numRows\":\"1\",\"sizePerPlatform\":\"\",\"backgroundColor\":\"\",\"horizontalScrollEnabled\":\"false\",\"unsupportedPlatforms\":[\"Switch\"]}"
 	},
 	{
+		"id": "action_algorithmiclist_roomcategory",
+		"sectionType": 11,
+		"sectionSubType": "action",
+		"source": "ServerSearch",
+		"sourceMetadata": "Action",
+		"displayMetadata": "{\"DisplayTitle\":\"Action\",\"imageName\":\"roomCatSelect_action.jpg\"}"
+	},
+	{
+		"id": "hangout_roomcategory_card",
+		"sectionType": 11,
+		"sectionSubType": "hangout",
+		"source": "ServerSearch",
+		"sourceMetadata": "Hangout",
+		"displayMetadata": "{\"DisplayTitle\":\"Hangout\",\"imageName\":\"roomCatSelect_hangout.jpg\"}"
+	},
+	{
+		"id": "horror_roomcategory_card",
+		"sectionType": 11,
+		"sectionSubType": "horror",
+		"source": "ServerSearch",
+		"sourceMetadata": "Horror",
+		"displayMetadata": "{\"DisplayTitle\":\"Horror\",\"imageName\":\"roomCatSelect_horror.jpg\"}"
+	},
+	{
+		"id": "pvp_roomcategory_card",
+		"sectionType": 11,
+		"sectionSubType": "pvp",
+		"source": "ServerSearch",
+		"sourceMetadata": "PVP",
+		"displayMetadata": "{\"DisplayTitle\":\"Compete\",\"imageName\":\"roomCatSelect_pvp.jpg\"}"
+	},
+	{
+		"id": "quests_roomcategory_card",
+		"sectionType": 11,
+		"sectionSubType": "quest",
+		"source": "ServerSearch",
+		"sourceMetadata": "Quest",
+		"displayMetadata": "{\"DisplayTitle\":\"Quest\",\"imageName\":\"roomCatSelect_quest.jpg\"}"
+	},
+	{
+		"id": "roleplay_roomcategory_card",
+		"sectionType": 11,
+		"sectionSubType": "roleplay",
+		"source": "ServerSearch",
+		"sourceMetadata": "Roleplay",
+		"displayMetadata": "{\"DisplayTitle\":\"Roleplay\",\"imageName\":\"roomCatSelect_roleplay.jpg\"}"
+	},
+	{
 		"id": "RoomCategories_MoodPlaylists_FeelingLucky",
 		"sectionType": 12,
 		"sectionSubType": "RoomCategories",
