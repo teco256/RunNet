@@ -6,13 +6,13 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
 
-const cdnCacheControl = "public, max-age=2592000"
 const cdnBlobCategory = "cdn"
 const cdnUnityCategory = "cdn_unity_asset"
 const cdnMaxAssetBytes = 64 * 1024 * 1024
@@ -132,12 +132,26 @@ func cdnAssetHeaders(payload []byte) map[string]string {
 	return map[string]string{
 		"ETag":                    cdnEtag(payload),
 		"Accept-Ranges":           "bytes",
-		"Cache-Control":           cdnCacheControl,
+		"Cache-Control":           "max-age=31536000",
 		"Content-Length":          strconv.Itoa(len(payload)),
 		"X-Content-Type-Options":  "nosniff",
-		"Content-Security-Policy": "default-src 'none'; sandbox",
-		"Vary":                    "accept-encoding",
+		"Content-Security-Policy": "sandbox",
+		"Vary":                    "Origin, accept-encoding",
 	}
+}
+
+// cdnBlobLastModified returns the HTTP Last-Modified value for a stored blob,
+// using the file's mtime. RecFlare's r2-cdn sends Last-Modified on every object;
+// the client's download cache relies on it. Falls back to a fixed date when the
+// blob is not on disk (freshly fetched from R2 and cached on the way out).
+func cdnBlobLastModified(key string) string {
+	base := filepath.Join(assetRoot(cdnBlobCategory), filepath.FromSlash(key))
+	for _, candidate := range []string{base, base + ".json"} {
+		if st, err := os.Stat(candidate); err == nil {
+			return st.ModTime().UTC().Format(http.TimeFormat)
+		}
+	}
+	return "Mon, 21 Sep 2026 02:33:26 GMT"
 }
 
 func cdnApplyHeaders(c *Ctx, headers map[string]string) {
@@ -250,6 +264,7 @@ func cdnServeAsset(c *Ctx, key string, storedType bool) {
 		mediaType = declared
 	}
 	headers := cdnAssetHeaders(payload)
+	headers["Last-Modified"] = cdnBlobLastModified(key)
 
 	ifNoneMatch := c.R.Header.Get("If-None-Match")
 	if ifNoneMatch != "" && cdnEtagMatches(ifNoneMatch, headers["ETag"]) {
