@@ -23,7 +23,7 @@ var nsFallbackServices = [][2]string{
 	{"Auth", "/auth"},
 	{"BugReporting", "/bugreporting"},
 	{"Cards", "/cards"},
-	{"CDN", "/"},
+	{"CDN", "/cdn"},
 	{"Chat", "/chat"},
 	{"Clubs", "/clubs"},
 	{"CMS", "/cms"},

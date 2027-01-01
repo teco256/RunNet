@@ -10,7 +10,6 @@ func registerAll(r *Router) {
 	registerAPI(r.Group("/api")) // alias mount (main.py double-mount)
 	registerAuth(r.Group("/auth"))
 	registerCDN(r.Group("/cdn"))
-	registerCDNRoot(r) // root alias (CDN service path "/"); keeps / for nameserver
 	registerCards(r.Group("/cards"))
 	registerChat(r.Group("/chat"))
 	registerClubs(r.Group("/clubs"))
