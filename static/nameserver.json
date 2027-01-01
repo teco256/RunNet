@@ -7,7 +7,7 @@
     "Auth": "/auth",
     "BugReporting": "/bugreporting",
     "Cards": "/cards",
-    "CDN": "/cdn",
+    "CDN": "/",
     "Chat": "/chat",
     "Clubs": "/clubs",
     "CMS": "/cms",

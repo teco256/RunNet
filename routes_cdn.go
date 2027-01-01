@@ -459,6 +459,16 @@ func cdnGetUnityAsset(c *Ctx) {
 
 func registerCDN(r *Router) {
 	r.Get("/", cdnGetIndex)
+	registerCDNAssets(r)
+}
+
+// registerCDNRoot mounts the CDN asset paths at / without claiming / itself,
+// so the nameserver keeps serving GET /. Used when nameserver CDN is "/".
+func registerCDNRoot(r *Router) {
+	registerCDNAssets(r)
+}
+
+func registerCDNAssets(r *Router) {
 	r.Get("/config/LoadingScreenTipData", cdnGetLoadingScreenTipData)
 	r.Head("/config/LoadingScreenTipData", cdnGetLoadingScreenTipData)
 	r.Get("/config/{name}", cdnGetConfigByName)
