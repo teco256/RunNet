@@ -44,6 +44,18 @@ Example:
 ```
 Replace "ns.example.org" with your actual hostname.
 
+The client never HTTP-caches responses from the hosts used by its services,
+except for `Images`, `CDN` and `StringsCDN`. If `CDN` shares a hostname with
+any other service (for example, the same host as `API`), the client disables
+caching for avatar/quest asset bundle downloads and fails with
+`Unable to load asset bundle from: ...`. Serve `CDN` from its own hostname
+(pointing to the same server) and override it:
+```
+"overrides": {
+  "CDN": "https://cdn.example.org/cdn"
+},
+```
+
 **photon.example.json**
 
 This file contains your Photon AppIDs.
