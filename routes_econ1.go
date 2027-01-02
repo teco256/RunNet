@@ -949,9 +949,6 @@ func econProjectOwnedCustomItem(record Obj, quest ...bool) Obj {
 	}
 	result["RankingContext"] = nil
 	result["PurchaseInfo"] = nil
-	if !q {
-		return result
-	}
 	saves, isList := econListOf(result["CurrentSaves"])
 	if !isList {
 		return result
@@ -963,16 +960,7 @@ func econProjectOwnedCustomItem(record Obj, quest ...bool) Obj {
 			projected = append(projected, save)
 			continue
 		}
-		ns := CloneObj(so)
-		ns["UnityAsset"] = econQuestAssetName(ns["UnityAsset"])
-		ns["UnityAsset2"] = econQuestAssetName(ns["UnityAsset2"])
-		if v, exists := ns["QuestUnityAssetHash"]; exists && v != nil {
-			ns["UnityAssetHash"] = v
-		}
-		if v, exists := ns["QuestUnityAsset2Hash"]; exists && v != nil {
-			ns["UnityAsset2Hash"] = v
-		}
-		projected = append(projected, ns)
+		projected = append(projected, ServedCustomSave(so, q))
 	}
 	result["CurrentSaves"] = projected
 	return result

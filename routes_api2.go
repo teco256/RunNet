@@ -394,16 +394,7 @@ func apiCustomItemProjection(record Obj, quest bool) Obj {
 			projected = append(projected, sv)
 			continue
 		}
-		ns := CloneObj(so)
-		ns["UnityAsset"] = apiQuestAssetName(ns["UnityAsset"])
-		ns["UnityAsset2"] = apiQuestAssetName(ns["UnityAsset2"])
-		if v, exists := ns["QuestUnityAssetHash"]; exists && v != nil {
-			ns["UnityAssetHash"] = v
-		}
-		if v, exists := ns["QuestUnityAsset2Hash"]; exists && v != nil {
-			ns["UnityAsset2Hash"] = v
-		}
-		projected = append(projected, ns)
+		projected = append(projected, ServedCustomSave(so, true))
 	}
 	result["CurrentSaves"] = projected
 	return result
