@@ -89,6 +89,36 @@ After configuration, rename the file to:
 
 Voice chat is optional. You can leave "voice.example.json" untouched and skip configuring "voice.json" entirely if you don't intend to support voice chat. However, voice chat will not work without a properly configured Tachyon server.
 
+**Voice keys and 2026 Tachyon (data/voicekeys.json)**
+
+RunNet supports both Tachyon voice clients: the 2025 client (20250718.01) and the 2026 client (20260323.14).
+
+The first time RunNet starts with voice enabled, it creates an RSA key pair for 2026 encrypted sessions. You do not need to make this file yourself. If this is the first start, the console shows:
+```
+Voice keys not present, Regenerating
+Voice keys saved to data/voicekeys.json
+```
+The file is saved at "data/voicekeys.json" and contains both keys as one-line .NET `RSAKeyValue` XML:
+```
+{
+  "publicKey": "<RSAKeyValue><Modulus>BASE64_MODULUS</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>",
+  "privateKey": "<RSAKeyValue><Modulus>BASE64_MODULUS</Modulus><Exponent>AQAB</Exponent><D>...</D><P>...</P><Q>...</Q><DP>...</DP><DQ>...</DQ><InverseQ>...</InverseQ></RSAKeyValue>",
+  "modulus": "base64 modulus",
+  "exponent": 65537
+}
+```
+
+How the keys are used:
+
+- The 2026 client encrypts its login data with a public key that is built into the client. RunNet decrypts it with "privateKey" from this file.
+- To connect a 2026 client, the client patch must contain the same public key. Use "publicKey" (the `RSAKeyValue` XML, for `VoiceKeyXml=`), or "modulus" and "exponent", from "data/voicekeys.json" when you build or edit the client patch.
+- Old PEM `voicekeys.json` files are still read and are rewritten automatically as XML on the next start, with the same key pair.
+- Keep "data/voicekeys.json" the same forever. If you delete it, RunNet makes a new key pair and prints the same two lines. Every client patch with the old key then fails to connect to voice until you patch the clients again with the new public key.
+- Do not share this file. "privateKey" is a secret. The "data/" directory is ignored by git, but do not copy "voicekeys.json" into the "static/" directory or any public folder.
+- The 2025 client does not use these keys. It keeps working with the plain 2025 voice protocol even when the file is present.
+
+The server also checks the login token that arrives inside the 2026 handshake against RunNet's login token secret. A client with an invalid or expired token is disconnected from voice.
+
 **discord.example.json (Optional)**
 
 This file is used to configure Discord webhooks.
@@ -118,6 +148,8 @@ Your deployment directory should look something like this:
 ```
 RunNet/
 ├── recrun
+├── data/
+│   └── voicekeys.json (created automatically when voice is enabled)
 └── static/
     ├── nameserver.json
     ├── photon.json

@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 )
@@ -325,6 +326,59 @@ func buildApprovedBatch(versionHeader []byte, approvedIndex int, ownerClientID u
 	w.buf = binary.LittleEndian.AppendUint32(w.buf, uint32(len(approvalJSON)))
 	w.buf = append(w.buf, approvalJSON...)
 	return buildBatch([]mlapiMessage{{typeIdx: approvedIndex, payload: w.buf}})
+}
+
+// buildApprovedBatch2026 is the 20260323.14 approval: DR and KT are packed as
+// a character string (u32 bit-packed length, then each character as a
+// 1-or-2-byte packed value) rather than the older raw byte array.
+func buildApprovedBatch2026(versionHeader []byte, approvedIndex int, ownerClientID uint64, tick int32, encryptedKey []byte) []byte {
+	body := "{\"DR\":\"Carrot\",\"KT\":\"" + base64.StdEncoding.EncodeToString(encryptedKey) + "\"}"
+	w := bitWriter{buf: append([]byte(nil), versionHeader...)}
+	w.writeUint64BP(ownerClientID)
+	w.writeInt32BP(tick)
+	w.writeUint32BP(uint32(len(body)))
+	for i := 0; i < len(body); i++ {
+		packed := uint32(body[i]) << 2
+		count := uint32(1)
+		if packed > 255 {
+			count = 2
+		}
+		packed |= count
+		for j := uint32(0); j < count; j++ {
+			w.buf = append(w.buf, byte(packed>>(8*j)))
+		}
+	}
+	return buildBatch([]mlapiMessage{{typeIdx: approvedIndex, payload: w.buf}})
+}
+
+// voice2026HandshakeJSON extracts the ConnectionData JSON of a 20260323.14
+// ConnectionRequest: version table, 8-byte config hash, i32 length, JSON.
+// It returns nil when the payload does not have that exact shape.
+func voice2026HandshakeJSON(payload []byte) []byte {
+	off := versionHeaderLen(payload)
+	if off < 0 || off+12 > len(payload) {
+		return nil
+	}
+	n := int(int32(binary.LittleEndian.Uint32(payload[off+8:])))
+	if n < 2 || n > 16384 || off+12+n != len(payload) {
+		return nil
+	}
+	return payload[off+12 : off+12+n]
+}
+
+// atoiSafe parses a small decimal account id.
+func atoiSafe(s string) int {
+	n := 0
+	if s == "" {
+		return 0
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return 0
+		}
+		n = n*10 + int(s[i]-'0')
+	}
+	return n
 }
 
 // versionHeaderLen returns the byte length of the version list at the start

@@ -187,6 +187,7 @@ func startVoiceServer(cfg voiceConfig) (*voiceServer, error) {
 		byRoom:  map[string]map[uint32]*voicePeer{},
 		tachyon: newTachyonState(),
 	}
+	s.tachyon.game = rrNewRooms(s.gameSendTo)
 	go s.serve()
 	go s.sweepLoop()
 	go s.tachyonLoop()

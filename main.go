@@ -33,6 +33,12 @@ func main() {
 	if voiceCfg, present, err := loadVoiceConfig(); err != nil {
 		fmt.Fprintf(os.Stderr, "voice config error: %v (voice disabled)\n", err)
 	} else if present && voiceCfg.Enabled {
+		keys, err := loadOrCreateVoiceKeys()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "voice keys error:", err)
+		} else {
+			voiceKeys = keys
+		}
 		srv, err := startVoiceServer(voiceCfg)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "voice server error:", err)

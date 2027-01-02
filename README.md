@@ -81,7 +81,9 @@ The Tachyon server shares one UDP port with RunNet's voice relay. It is controll
 
 **How it works:** the server never decodes audio. For the 2025 client (20250718.01) it speaks LiteNetLib (plaintext `0x11`), the NGO approval (`{"DR":"Carrot"}`, no session key) and the Dissonance protocol. Voice is scoped to the room instance in the player's matchmaking presence; a player with no live instance is isolated. The client chooses which players in that instance receive its audio.
 
-**Security limit:** the account id in the Tachyon handshake is not authenticated, because the token beside it is encrypted to a key this server does not have. Anyone who can reach the UDP port can claim another account's id and join its room's voice. Login JWTs still gate the HTTP API and the custom Hello/Voice protocol that shares the port.
+**2026 client (20260323.14):** the server decrypts the RSA/AES handshake with the key pair in `data/voicekeys.json` (generated once on first start as one-line .NET `RSAKeyValue` XML), mints the session key, switches to the Rabbit-encrypted packet layer and checks the login token in the handshake. The same 2026 NamedMessage channel also carries the room gameplay relay: room join replay, room/player property updates, cached event relay, master tracking and master handover. The client patch must embed the matching public key. See `DEPLOYING.md`.
+
+**2025 security limit:** for the 2025 client the account id in the Tachyon handshake is not authenticated, because the token beside it is encrypted to a key this server does not have. Anyone who can reach the UDP port can claim another account's id and join its room's voice. Login JWTs still gate the HTTP API and the custom Hello/Voice protocol that shares the port.
 
 The Tachyon behaviour is ported from the MIT-licensed Tachyon server, Copyright (c) 2026 djdevin. Its license text is in `LICENSE-TACHYON`.
 

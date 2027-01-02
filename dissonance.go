@@ -86,6 +86,10 @@ func (s *voiceServer) dissReceive(from *tachyonPeer, msg []byte) {
 	if binary.BigEndian.Uint16(p) != dissMagic {
 		return
 	}
+	if from.v2026 {
+		s.dissReceive2026(from, p)
+		return
+	}
 	if p[2] == dissHandshakeRequest {
 		s.dissHandshake(from)
 		return
